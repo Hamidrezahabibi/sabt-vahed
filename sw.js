@@ -5,7 +5,7 @@
  * - Fonts, libraries and icons are cache-first.
  * Bump VERSION on every release (keep it equal to APP_VERSION in app.js).
  */
-const VERSION = '3';
+const VERSION = '4';
 const CACHE = 'sabt-vahed-v' + VERSION;
 const NETWORK_TIMEOUT = 4000;
 

@@ -1,6 +1,7 @@
 (() => {
   'use strict';
 
+  const APP_VERSION = '3'; // keep equal to VERSION in sw.js
   const STORE_KEY = 'sabt-vahed:units:v1';
   const DEFAULT_CITY = { name: 'قم', province: 'قم' };
   const DEFAULT_CATEGORIES = [
@@ -673,13 +674,47 @@
   window.addEventListener('online', updateOnline);
   window.addEventListener('offline', updateOnline);
 
+  $('#appVersion').textContent = toFaDigits(APP_VERSION);
+
+  // a half-filled form should not be wiped by an automatic reload
+  const formIsBlank = () => !state.editingId
+    && !fields.fullName.value.trim() && !fields.mobile.value.trim() && !fields.category.value.trim();
+
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     const hadController = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.register('sw.js').catch((err) => console.warn('SW registration failed', err));
+    let reloading = false;
+    const regPromise = navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+      .catch((err) => { console.warn('SW registration failed', err); return null; });
+
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (hadController) $('#updateBar').hidden = false;
+      if (!hadController || reloading) return;
+      if (formIsBlank()) { reloading = true; location.reload(); } else { $('#updateBar').hidden = false; }
     });
     $('#updateBtn').addEventListener('click', () => location.reload());
+
+    // look for a new version whenever the app comes back to the foreground
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') regPromise.then((reg) => reg && reg.update().catch(() => {}));
+    });
+
+    $('#checkUpdateBtn').addEventListener('click', async () => {
+      if (!navigator.onLine) { toast('برای بررسی به‌روزرسانی به اینترنت وصل شوید.', true); return; }
+      const reg = await regPromise;
+      if (!reg) { location.reload(); return; }
+      setBusy(true, 'در حال بررسی نسخهٔ جدید…');
+      try {
+        await reg.update();
+        const incoming = reg.installing || reg.waiting;
+        if (!incoming) { setBusy(false); toast('برنامه به‌روز است'); return; }
+        // the new worker activates itself and the page reloads on controllerchange
+        setTimeout(() => location.reload(), 8000);
+      } catch {
+        setBusy(false);
+        toast('بررسی به‌روزرسانی انجام نشد.', true);
+      }
+    });
+  } else {
+    $('#checkUpdateBtn').hidden = true;
   }
 
   // ---------- init ----------

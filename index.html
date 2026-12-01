@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="preload" href="fonts/Vazirmatn-Variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/Estedad-Variable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
   <!-- SVG icon sprite -->
@@ -225,6 +225,11 @@
           <li>بعد از یک‌بار باز شدن، بدون اینترنت هم کار می‌کند.</li>
         </ul>
       </div>
+
+      <div class="version">
+        <span>نسخهٔ برنامه: <b id="appVersion"></b></span>
+        <button type="button" class="version__btn" id="checkUpdateBtn"><svg><use href="#i-restore"/></svg>بررسی به‌روزرسانی</button>
+      </div>
     </section>
   </main>
 
@@ -295,10 +300,10 @@
     <div class="busy__box"><span class="spinner"></span><span id="busyText">در حال ساخت فایل…</span></div>
   </div>
 
-  <script src="cities.js" defer></script>
+  <script src="cities.js?v=3" defer></script>
   <script src="vendor/xlsx.full.min.js" defer></script>
   <script src="vendor/jspdf.umd.min.js" defer></script>
-  <script src="export.js" defer></script>
-  <script src="app.js" defer></script>
+  <script src="export.js?v=3" defer></script>
+  <script src="app.js?v=3" defer></script>
 </body>
 </html>

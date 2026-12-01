@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ثبت واحدهای صنفی</title>
+  <meta name="description" content="ثبت آفلاین واحدهای صنفی جدید و گرفتن خروجی اکسل و PDF">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="ثبت واحد">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="app-header__inner">
+      <div>
+        <h1 class="app-title">ثبت واحدهای صنفی</h1>
+        <p class="app-subtitle" id="headerCount">هنوز واحدی ثبت نشده</p>
+      </div>
+      <span class="offline-pill" id="offlinePill" hidden>آفلاین</span>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- ثبت / ویرایش -->
+    <section class="view" id="view-form" data-view="form">
+      <div class="edit-banner" id="editBanner" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>
+        <span>در حال ویرایش: <strong id="editName"></strong></span>
+      </div>
+
+      <form id="unitForm" class="card form" novalidate autocomplete="off">
+        <div class="field">
+          <label for="fullName">نام و نام خانوادگی</label>
+          <input id="fullName" name="fullName" type="text" required enterkeyhint="next" placeholder="مثلاً علی رضایی">
+          <p class="field-error" data-error-for="fullName"></p>
+        </div>
+
+        <div class="field">
+          <label for="mobile">شماره همراه</label>
+          <input id="mobile" name="mobile" type="tel" inputmode="numeric" dir="ltr" maxlength="14" required enterkeyhint="next" placeholder="09xxxxxxxxx">
+          <p class="field-error" data-error-for="mobile"></p>
+        </div>
+
+        <div class="field">
+          <label for="city">شهر</label>
+          <input id="city" name="city" type="text" list="cityList" required enterkeyhint="next" value="قم">
+          <datalist id="cityList"></datalist>
+          <p class="field-error" data-error-for="city"></p>
+        </div>
+
+        <div class="field">
+          <label for="category">رسته شغلی</label>
+          <input id="category" name="category" type="text" list="categoryList" required enterkeyhint="done" placeholder="مثلاً سوپرمارکت">
+          <datalist id="categoryList"></datalist>
+          <p class="field-error" data-error-for="category"></p>
+        </div>
+
+        <fieldset class="field">
+          <legend>نوع فعالیت</legend>
+          <div class="segmented" role="radiogroup">
+            <label class="segmented__option">
+              <input type="radio" name="type" value="خرده">
+              <span>خرده‌فروشی</span>
+            </label>
+            <label class="segmented__option">
+              <input type="radio" name="type" value="عمده">
+              <span>عمده‌فروشی</span>
+            </label>
+          </div>
+          <p class="field-error" data-error-for="type"></p>
+        </fieldset>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary btn-block" id="submitBtn">ثبت واحد</button>
+          <div class="edit-actions" id="editActions" hidden>
+            <button type="button" class="btn btn-ghost" id="cancelEditBtn">انصراف</button>
+            <button type="button" class="btn btn-danger-ghost" id="deleteBtn">حذف این واحد</button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- لیست -->
+    <section class="view" id="view-list" data-view="list" hidden>
+      <div class="list-tools">
+        <div class="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="searchInput" type="search" placeholder="جستجو در نام، شماره، رسته، شهر…" enterkeyhint="search">
+        </div>
+        <div class="chips" role="tablist" id="filterChips">
+          <button type="button" class="chip is-active" data-filter="all">همه</button>
+          <button type="button" class="chip" data-filter="خرده">خرده</button>
+          <button type="button" class="chip" data-filter="عمده">عمده</button>
+        </div>
+      </div>
+      <p class="list-count" id="listCount"></p>
+      <div class="unit-list" id="unitList"></div>
+      <div class="empty" id="emptyState" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5 5 4h14l2 5.5"/><path d="M3 9.5h18v1a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0v-1Z"/><path d="M5 13.5V20h14v-6.5"/></svg>
+        <p id="emptyText">هنوز واحدی ثبت نشده است.</p>
+      </div>
+    </section>
+
+    <!-- خروجی -->
+    <section class="view" id="view-export" data-view="export" hidden>
+      <div class="stats">
+        <div class="stat"><span class="stat__value" id="statTotal">۰</span><span class="stat__label">کل واحدها</span></div>
+        <div class="stat"><span class="stat__value" id="statRetail">۰</span><span class="stat__label">خرده</span></div>
+        <div class="stat"><span class="stat__value" id="statWholesale">۰</span><span class="stat__label">عمده</span></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">خروجی از کل لیست</h2>
+        <p class="card-text">فایل از همه واحدهای ثبت‌شده و به ترتیب تاریخ ثبت ساخته می‌شود.</p>
+        <div class="export-buttons">
+          <button type="button" class="btn btn-export" id="exportXlsxBtn">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
+            خروجی اکسل
+          </button>
+          <button type="button" class="btn btn-export" id="exportPdfBtn">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6Z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>
+            خروجی PDF
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">پشتیبان‌گیری</h2>
+        <p class="card-text">اطلاعات فقط روی همین گوشی ذخیره می‌شود. هر چند وقت یک‌بار فایل پشتیبان بگیرید تا اگر حافظه مرورگر پاک شد، بتوانید اطلاعات را برگردانید.</p>
+        <div class="export-buttons">
+          <button type="button" class="btn btn-ghost" id="backupBtn">گرفتن فایل پشتیبان</button>
+          <button type="button" class="btn btn-ghost" id="restoreBtn">بازگردانی از پشتیبان</button>
+          <input type="file" id="restoreInput" accept=".json,application/json" hidden>
+        </div>
+      </div>
+
+      <div class="card" id="installCard">
+        <h2 class="card-title">نصب روی گوشی</h2>
+        <button type="button" class="btn btn-primary btn-block" id="installBtn" hidden>نصب برنامه روی گوشی</button>
+        <ul class="install-help">
+          <li><strong>اندروید (Chrome):</strong> منوی ⋮ ← «افزودن به صفحهٔ اصلی» یا «نصب برنامه».</li>
+          <li><strong>آیفون (Safari):</strong> دکمهٔ اشتراک‌گذاری ← «Add to Home Screen».</li>
+          <li>بعد از یک‌بار باز شدن، برنامه بدون اینترنت هم کار می‌کند.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabbar" aria-label="بخش‌ها">
+    <button type="button" class="tab is-active" data-tab="form">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+      <span id="tabFormLabel">ثبت واحد</span>
+    </button>
+    <button type="button" class="tab" data-tab="list">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>
+      <span>لیست واحدها</span>
+    </button>
+    <button type="button" class="tab" data-tab="export">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+      <span>خروجی</span>
+    </button>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <div class="update-bar" id="updateBar" hidden>
+    <span>نسخهٔ جدید برنامه آماده است.</span>
+    <button type="button" class="btn btn-small" id="updateBtn">به‌روزرسانی</button>
+  </div>
+
+  <dialog class="dialog" id="confirmDialog">
+    <form method="dialog">
+      <h3 class="dialog__title" id="confirmTitle"></h3>
+      <p class="dialog__text" id="confirmText"></p>
+      <div class="dialog__actions">
+        <button value="cancel" class="btn btn-ghost">انصراف</button>
+        <button value="ok" class="btn btn-primary" id="confirmOk">تأیید</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="dialog" id="fileDialog">
+    <h3 class="dialog__title">فایل آماده است</h3>
+    <p class="dialog__text" id="fileDialogName" dir="ltr"></p>
+    <div class="dialog__actions dialog__actions--stack">
+      <button type="button" class="btn btn-primary" id="fileDownloadBtn">دانلود و ذخیره</button>
+      <button type="button" class="btn btn-ghost" id="fileShareBtn" hidden>ارسال / اشتراک‌گذاری</button>
+      <button type="button" class="btn btn-ghost" id="fileCloseBtn">بستن</button>
+    </div>
+  </dialog>
+
+  <div class="busy" id="busy" hidden>
+    <div class="busy__box"><span class="spinner"></span><span id="busyText">در حال ساخت فایل…</span></div>
+  </div>
+
+  <script src="vendor/xlsx.full.min.js" defer></script>
+  <script src="vendor/jspdf.umd.min.js" defer></script>
+  <script src="export.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>

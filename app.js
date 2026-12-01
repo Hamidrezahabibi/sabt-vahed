@@ -2,7 +2,7 @@
   'use strict';
 
   const STORE_KEY = 'sabt-vahed:units:v1';
-  const DEFAULT_CITY = 'قم';
+  const DEFAULT_CITY = { name: 'قم', province: 'قم' };
   const DEFAULT_CATEGORIES = [
     'سوپرمارکت و خواربار', 'میوه و تره‌بار', 'نانوایی', 'قنادی و شیرینی', 'سوهان و سوغات',
     'قصابی', 'مرغ و ماهی', 'لبنیات', 'آجیل و خشکبار', 'عطاری', 'رستوران و اغذیه', 'کافه',
@@ -27,10 +27,14 @@
   const cleanText = (s) => String(s ?? '')
     .replace(/ي/g, 'ی').replace(/ك/g, 'ک')
     .replace(/\s+/g, ' ').trim();
-  const searchKey = (s) => toEnDigits(cleanText(s)).replace(/[‌\s]/g, '').toLowerCase();
+  const searchKey = (s) => toEnDigits(cleanText(s))
+    .replace(/[آأإ]/g, 'ا').replace(/ة/g, 'ه').replace(/ؤ/g, 'و')
+    .replace(/[‌‏\s\-_.]/g, '').toLowerCase();
   const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
   ));
+  const icon = (id, cls = '') => `<svg class="${cls}"><use href="#i-${id}"/></svg>`;
+  const uniq = (arr) => Array.from(new Set(arr.filter(Boolean)));
 
   function normalizeMobile(raw) {
     let d = toEnDigits(raw).replace(/\D/g, '');
@@ -41,14 +45,34 @@
   }
   const isValidMobile = (m) => /^09\d{9}$/.test(m);
 
-  const jalaliFmt = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: '2-digit', day: '2-digit' });
-  const jalali = (iso) => { try { return jalaliFmt.format(new Date(iso)); } catch { return ''; } };
+  const fmtShort = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: '2-digit', day: '2-digit' });
+  const fmtLong = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric', month: 'long', year: 'numeric' });
+  const fmtToday = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const safeFmt = (f, iso) => { try { return f.format(new Date(iso)); } catch { return ''; } };
+  function todayText() {
+    try {
+      const parts = fmtToday.formatToParts(new Date());
+      const get = (t) => (parts.find((p) => p.type === t) || {}).value || '';
+      return `${get('weekday')}، ${get('day')} ${get('month')} ${get('year')}`;
+    } catch { return ''; }
+  }
+  const dayKey = (d) => { const x = new Date(d); return `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`; };
 
   const newId = () => (crypto.randomUUID ? crypto.randomUUID()
     : Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
 
+  // ---------- cities ----------
+  const PROVINCES = (window.IRAN_CITIES || [[DEFAULT_CITY.province, [DEFAULT_CITY.name]]])
+    .map(([prov, cities]) => ({ name: prov, key: searchKey(prov), cities: cities.map((c) => ({ name: c, key: searchKey(c) })) }));
+  const provinceOf = new Map();
+  PROVINCES.forEach((p) => p.cities.forEach((c) => { if (!provinceOf.has(c.name)) provinceOf.set(c.name, p.name); }));
+  provinceOf.set(DEFAULT_CITY.name, DEFAULT_CITY.province);
+
   // ---------- storage ----------
-  const state = { units: [], editingId: null, filter: 'all', query: '' };
+  const state = {
+    units: [], editingId: null, filter: 'all', query: '',
+    formCity: { ...DEFAULT_CITY },
+  };
 
   function loadUnits() {
     try {
@@ -74,11 +98,12 @@
     navigator.storage.persist().catch(() => {});
   }
 
-  // ---------- UI: toast / dialogs / busy ----------
+  // ---------- toast / dialogs / busy ----------
   let toastTimer;
   function toast(msg, isError = false) {
     const el = $('#toast');
-    el.textContent = msg;
+    $('#toastText').textContent = msg;
+    $('#toastIcon use').setAttribute('href', isError ? '#i-alert' : '#i-check');
     el.classList.toggle('is-error', isError);
     el.classList.add('is-visible');
     clearTimeout(toastTimer);
@@ -90,6 +115,7 @@
     $('#confirmTitle').textContent = title;
     $('#confirmText').textContent = text || '';
     $('#confirmOk').textContent = okText;
+    $('#confirmIcon use').setAttribute('href', danger ? '#i-trash' : '#i-alert');
     dlg.classList.toggle('dialog--danger', danger);
     return new Promise((resolve) => {
       const onClose = () => { dlg.removeEventListener('close', onClose); resolve(dlg.returnValue === 'ok'); };
@@ -114,17 +140,13 @@
     if (name === 'export') renderStats();
     window.scrollTo({ top: 0 });
   }
-  $$('.tab').forEach((t) => t.addEventListener('click', () => {
-    if (t.dataset.tab === 'form' && state.editingId && currentTab === 'form') return;
-    showTab(t.dataset.tab);
-  }));
+  $$('.tab').forEach((t) => t.addEventListener('click', () => showTab(t.dataset.tab)));
 
   // ---------- form ----------
   const form = $('#unitForm');
   const fields = {
     fullName: $('#fullName'),
     mobile: $('#mobile'),
-    city: $('#city'),
     category: $('#category'),
   };
 
@@ -141,7 +163,8 @@
     return {
       fullName: cleanText(fields.fullName.value),
       mobile: normalizeMobile(fields.mobile.value),
-      city: cleanText(fields.city.value),
+      city: cleanText(state.formCity.name),
+      province: cleanText(state.formCity.province),
       category: cleanText(fields.category.value),
       type: typeInput ? typeInput.value : '',
     };
@@ -154,11 +177,11 @@
     if (!data.fullName) fail('fullName', 'نام و نام خانوادگی را وارد کنید.');
     if (!data.mobile) fail('mobile', 'شماره همراه را وارد کنید.');
     else if (!isValidMobile(data.mobile)) fail('mobile', 'شماره همراه باید ۱۱ رقم و با ۰۹ شروع شود.');
-    if (!data.city) fail('city', 'شهر را وارد کنید.');
+    if (!data.city) fail('city', 'شهر را انتخاب کنید.');
     if (!data.category) fail('category', 'رسته شغلی را وارد کنید.');
     if (!data.type) fail('type', 'عمده یا خرده بودن را انتخاب کنید.');
     if (firstBad) {
-      const el = fields[firstBad] || form.querySelector('input[name="type"]');
+      const el = fields[firstBad] || (firstBad === 'city' ? $('#cityBtn') : form.querySelector('input[name="type"]'));
       el.focus({ preventScroll: true });
       el.closest('.field').scrollIntoView({ block: 'center', behavior: 'smooth' });
       return false;
@@ -166,18 +189,37 @@
     return true;
   }
 
+  function setFormCity(name, province) {
+    state.formCity = { name: cleanText(name), province: cleanText(province) };
+    $('#cityValue').textContent = state.formCity.name || 'انتخاب شهر';
+    $('#cityProvince').textContent = state.formCity.province ? `استان ${state.formCity.province}` : '';
+    setError('city', '');
+  }
+
   function fillForm(u) {
     fields.fullName.value = u.fullName;
     fields.mobile.value = u.mobile;
-    fields.city.value = u.city;
     fields.category.value = u.category;
+    setFormCity(u.city, u.province || provinceOf.get(u.city) || '');
     form.querySelectorAll('input[name="type"]').forEach((r) => { r.checked = r.value === u.type; });
+    renderCategorySuggest();
   }
 
   function resetForm() {
     form.reset();
-    fields.city.value = DEFAULT_CITY;
+    setFormCity(DEFAULT_CITY.name, DEFAULT_CITY.province);
     clearErrors();
+    renderCategorySuggest();
+  }
+
+  function setEditUi(unit) {
+    const editing = !!unit;
+    $('#formTitle').textContent = editing ? 'ویرایش واحد' : 'ثبت واحد جدید';
+    $('#formSub').textContent = editing ? unit.fullName : 'اطلاعات واحد تازه‌تأسیس را وارد کنید';
+    $('#editChip').hidden = !editing;
+    $('#editActions').hidden = !editing;
+    $('#submitLabel').textContent = editing ? 'ذخیره تغییرات' : 'ثبت واحد';
+    $('#tabFormLabel').textContent = editing ? 'ویرایش' : 'ثبت واحد';
   }
 
   function enterEdit(id) {
@@ -186,20 +228,13 @@
     state.editingId = id;
     fillForm(u);
     clearErrors();
-    $('#editName').textContent = u.fullName;
-    $('#editBanner').hidden = false;
-    $('#editActions').hidden = false;
-    $('#submitBtn').textContent = 'ذخیره تغییرات';
-    $('#tabFormLabel').textContent = 'ویرایش';
+    setEditUi(u);
     showTab('form');
   }
 
   function exitEdit() {
     state.editingId = null;
-    $('#editBanner').hidden = true;
-    $('#editActions').hidden = true;
-    $('#submitBtn').textContent = 'ثبت واحد';
-    $('#tabFormLabel').textContent = 'ثبت واحد';
+    setEditUi(null);
     resetForm();
   }
 
@@ -233,10 +268,12 @@
       const unit = { id: newId(), ...data, createdAt: now, updatedAt: now };
       state.units.push(unit);
       if (!saveUnits()) { state.units.pop(); return; }
+      if (navigator.vibrate) navigator.vibrate(15);
       toast(`«${unit.fullName}» ثبت شد`);
       resetForm();
       refreshAll();
-      fields.fullName.focus();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      fields.fullName.focus({ preventScroll: true });
     }
   });
 
@@ -261,12 +298,13 @@
     showTab('list');
   });
 
-  // Enter key moves to next field instead of submitting early
-  Object.values(fields).forEach((input, i, arr) => {
+  // Enter key moves to the next field instead of submitting early
+  const order = [fields.fullName, fields.mobile, fields.category];
+  order.forEach((input, i) => {
     input.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter') return;
       e.preventDefault();
-      const next = arr[i + 1];
+      const next = order[i + 1];
       if (next) next.focus(); else input.blur();
     });
     input.addEventListener('input', () => setError(input.name, ''));
@@ -277,87 +315,213 @@
     if (m) fields.mobile.value = m;
   });
 
-  // ---------- list ----------
-  const PENCIL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>';
+  // ---------- category suggestions ----------
+  function usedValues(key) {
+    const counts = new Map();
+    state.units.forEach((u) => { if (u[key]) counts.set(u[key], (counts.get(u[key]) || 0) + 1); });
+    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]).map(([v]) => v);
+  }
 
+  function renderCategorySuggest() {
+    const q = searchKey(fields.category.value);
+    const all = uniq([...usedValues('category'), ...DEFAULT_CATEGORIES]);
+    const list = (q ? all.filter((c) => { const k = searchKey(c); return k.includes(q) && k !== q; }) : all).slice(0, 14);
+    $('#categorySuggest').innerHTML = list
+      .map((c) => `<button type="button" class="suggest__chip" data-value="${escapeHtml(c)}">${escapeHtml(c)}</button>`)
+      .join('');
+    $('#categorySuggest').scrollLeft = 0;
+  }
+  fields.category.addEventListener('input', renderCategorySuggest);
+  $('#categorySuggest').addEventListener('click', (e) => {
+    const chip = e.target.closest('.suggest__chip');
+    if (!chip) return;
+    fields.category.value = chip.dataset.value;
+    setError('category', '');
+    renderCategorySuggest();
+  });
+
+  // ---------- city picker ----------
+  const citySheet = $('#citySheet');
+  const citySearch = $('#citySearch');
+
+  function cityOptionHtml(name, province, withProvince) {
+    const sel = state.formCity.name === name && (!state.formCity.province || state.formCity.province === province);
+    return `<button type="button" class="city-opt${sel ? ' is-selected' : ''}" data-city="${escapeHtml(name)}" data-province="${escapeHtml(province)}">
+      <span class="city-opt__name">${escapeHtml(name)}${withProvince ? `<small>استان ${escapeHtml(province)}</small>` : ''}</span>
+      ${icon('check', 'tick')}
+    </button>`;
+  }
+
+  function renderCityQuick() {
+    const recent = usedValues('city').filter((c) => c !== DEFAULT_CITY.name).slice(0, 5);
+    const chips = [DEFAULT_CITY.name, ...recent].map((name) => {
+      const prov = name === DEFAULT_CITY.name ? DEFAULT_CITY.province : (provinceOf.get(name) || '');
+      const sel = state.formCity.name === name;
+      return `<button type="button" class="quick-chip${sel ? ' is-selected' : ''}" data-city="${escapeHtml(name)}" data-province="${escapeHtml(prov)}">${icon('pin')}${escapeHtml(name)}</button>`;
+    });
+    $('#cityQuick').innerHTML = chips.join('');
+  }
+
+  function renderCityOptions() {
+    const raw = cleanText(citySearch.value);
+    const q = searchKey(raw);
+    let html = '';
+    let exact = false;
+    let shown = 0;
+    PROVINCES.forEach((p) => {
+      let cities = p.cities;
+      if (q) {
+        cities = p.key.includes(q) ? p.cities : p.cities.filter((c) => c.key.includes(q));
+        if (cities.some((c) => c.key === q)) exact = true;
+      }
+      if (!cities.length) return;
+      shown += cities.length;
+      html += `<div class="prov"><div class="prov__label">استان ${escapeHtml(p.name)} <b>${toFaDigits(cities.length)} شهر</b></div>`
+        + cities.map((c) => cityOptionHtml(c.name, p.name, false)).join('') + '</div>';
+    });
+    let custom = '';
+    if (q && !exact) {
+      custom = `<button type="button" class="city-opt city-opt--custom" data-city="${escapeHtml(raw)}" data-province="">${icon('plus')}ثبت «${escapeHtml(raw)}» به‌عنوان شهر</button>`;
+    }
+    if (!shown && !custom) html = '<p class="sheet__empty">شهری پیدا نشد.</p>';
+    $('#cityOptions').innerHTML = custom + html;
+  }
+
+  function openCityPicker() {
+    citySearch.value = '';
+    renderCityQuick();
+    renderCityOptions();
+    citySheet.showModal();
+    const list = $('#cityOptions');
+    list.scrollTop = 0;
+    // bring the selected city into view
+    const sel = list.querySelector('.city-opt.is-selected');
+    if (sel && state.formCity.name !== DEFAULT_CITY.name) sel.scrollIntoView({ block: 'center' });
+  }
+
+  function chooseCity(btn) {
+    setFormCity(btn.dataset.city, btn.dataset.province || provinceOf.get(btn.dataset.city) || '');
+    citySheet.close();
+    $('#cityBtn').focus({ preventScroll: true });
+  }
+
+  $('#cityBtn').addEventListener('click', openCityPicker);
+  $('#citySheetClose').addEventListener('click', () => citySheet.close());
+  citySheet.addEventListener('click', (e) => { if (e.target === citySheet) citySheet.close(); });
+  citySearch.addEventListener('input', () => { renderCityOptions(); $('#cityOptions').scrollTop = 0; });
+  citySearch.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const first = $('#cityOptions .city-opt:not(.city-opt--custom)') || $('#cityOptions .city-opt');
+    if (first && cleanText(citySearch.value)) chooseCity(first);
+  });
+  $('#cityOptions').addEventListener('click', (e) => { const b = e.target.closest('.city-opt'); if (b) chooseCity(b); });
+  $('#cityQuick').addEventListener('click', (e) => { const b = e.target.closest('.quick-chip'); if (b) chooseCity(b); });
+
+  // ---------- list ----------
   function filteredUnits() {
     const q = searchKey(state.query);
     return state.units
       .filter((u) => state.filter === 'all' || u.type === state.filter)
-      .filter((u) => !q || [u.fullName, u.mobile, u.city, u.category].some((v) => searchKey(v).includes(q)))
+      .filter((u) => !q || [u.fullName, u.mobile, u.city, u.category, u.province].some((v) => v && searchKey(v).includes(q)))
       .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  }
+
+  function dayLabel(iso) {
+    const now = new Date();
+    const yest = new Date(now); yest.setDate(now.getDate() - 1);
+    const k = dayKey(iso);
+    if (k === dayKey(now)) return 'امروز';
+    if (k === dayKey(yest)) return 'دیروز';
+    return safeFmt(fmtLong, iso);
+  }
+
+  function unitHtml(u) {
+    const wholesale = u.type === 'عمده';
+    const letter = Array.from(u.fullName || '؟')[0];
+    return `<button type="button" class="unit ${wholesale ? 'unit--wholesale' : 'unit--retail'}" data-id="${escapeHtml(u.id)}">
+      <span class="unit__avatar">${escapeHtml(letter)}</span>
+      <span class="unit__body">
+        <span class="unit__row"><span class="unit__name">${escapeHtml(u.fullName)}</span>
+          <span class="badge ${wholesale ? 'badge--wholesale' : 'badge--retail'}">${escapeHtml(u.type)}</span></span>
+        <span class="unit__meta">${escapeHtml(u.category)} · ${escapeHtml(u.city)}</span>
+        <span class="unit__phone">${toFaDigits(escapeHtml(u.mobile))}</span>
+      </span>
+      ${icon('chevron-left', 'unit__go')}
+    </button>`;
   }
 
   function renderList() {
     const list = filteredUnits();
-    const box = $('#unitList');
-    box.innerHTML = list.map((u) => `
-      <button type="button" class="unit-card" data-id="${escapeHtml(u.id)}">
-        <div class="unit-card__body">
-          <div class="unit-card__top">
-            <span class="unit-card__name">${escapeHtml(u.fullName)}</span>
-            <span class="badge ${u.type === 'عمده' ? 'badge--wholesale' : 'badge--retail'}">${escapeHtml(u.type)}</span>
-          </div>
-          <div class="unit-card__meta">${escapeHtml(u.category)} · ${escapeHtml(u.city)}</div>
-          <div class="unit-card__bottom">
-            <span class="unit-card__phone">${toFaDigits(escapeHtml(u.mobile))}</span>
-            <span>${escapeHtml(jalali(u.createdAt))}</span>
-          </div>
-        </div>
-        <span class="unit-card__edit">${PENCIL}</span>
-      </button>`).join('');
+    let html = '';
+    let lastKey = null;
+    const groups = [];
+    list.forEach((u) => {
+      const k = dayKey(u.createdAt);
+      if (k !== lastKey) { groups.push({ label: dayLabel(u.createdAt), items: [] }); lastKey = k; }
+      groups[groups.length - 1].items.push(u);
+    });
+    groups.forEach((g) => {
+      html += `<div class="group-label">${escapeHtml(g.label)} <b>${toFaDigits(g.items.length)} واحد</b></div>`;
+      html += g.items.map(unitHtml).join('');
+    });
+    $('#unitList').innerHTML = html;
 
     const total = state.units.length;
-    const empty = list.length === 0;
-    $('#emptyState').hidden = !empty;
-    $('#emptyText').textContent = total === 0 ? 'هنوز واحدی ثبت نشده است.' : 'موردی با این جستجو پیدا نشد.';
-    $('#listCount').textContent = total === 0 ? ''
-      : (list.length === total ? `${toFaDigits(total)} واحد` : `${toFaDigits(list.length)} از ${toFaDigits(total)} واحد`);
+    $('#emptyState').hidden = list.length > 0;
+    $('#emptyTitle').textContent = total === 0 ? 'هنوز واحدی ثبت نشده' : 'نتیجه‌ای پیدا نشد';
+    $('#emptyText').textContent = total === 0 ? 'از بخش «ثبت واحد» اولین واحد را اضافه کنید.' : 'عبارت جستجو یا فیلتر را تغییر دهید.';
   }
 
   $('#unitList').addEventListener('click', (e) => {
-    const card = e.target.closest('.unit-card');
+    const card = e.target.closest('.unit');
     if (card) enterEdit(card.dataset.id);
   });
   $('#searchInput').addEventListener('input', (e) => { state.query = e.target.value; renderList(); });
   $('#filterChips').addEventListener('click', (e) => {
-    const chip = e.target.closest('.chip');
-    if (!chip) return;
-    state.filter = chip.dataset.filter;
-    $$('.chip').forEach((c) => c.classList.toggle('is-active', c === chip));
+    const btn = e.target.closest('.seg-filter__btn');
+    if (!btn) return;
+    state.filter = btn.dataset.filter;
+    $$('.seg-filter__btn').forEach((c) => c.classList.toggle('is-active', c === btn));
     renderList();
   });
 
-  // ---------- header / stats / suggestions ----------
+  // ---------- header / stats ----------
+  function counts() {
+    const total = state.units.length;
+    const wholesale = state.units.filter((u) => u.type === 'عمده').length;
+    const todayK = dayKey(new Date());
+    const today = state.units.filter((u) => dayKey(u.createdAt) === todayK).length;
+    return { total, wholesale, retail: total - wholesale, today };
+  }
+
   function renderHeader() {
-    const n = state.units.length;
-    $('#headerCount').textContent = n ? `${toFaDigits(n)} واحد ثبت شده` : 'هنوز واحدی ثبت نشده';
+    const c = counts();
+    $('#todayLabel').textContent = todayText();
+    $('#heroToday').textContent = toFaDigits(c.today);
+    $('#heroTotal').textContent = toFaDigits(c.total);
+    $('#countAll').textContent = toFaDigits(c.total);
+    $('#countRetail').textContent = toFaDigits(c.retail);
+    $('#countWholesale').textContent = toFaDigits(c.wholesale);
   }
 
   function renderStats() {
-    const n = state.units.length;
-    const w = state.units.filter((u) => u.type === 'عمده').length;
-    $('#statTotal').textContent = toFaDigits(n);
-    $('#statWholesale').textContent = toFaDigits(w);
-    $('#statRetail').textContent = toFaDigits(n - w);
-  }
-
-  function renderSuggestions() {
-    const uniq = (arr) => Array.from(new Set(arr.filter(Boolean)));
-    const used = (key) => {
-      const counts = new Map();
-      state.units.forEach((u) => counts.set(u[key], (counts.get(u[key]) || 0) + 1));
-      return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]).map(([v]) => v);
-    };
-    const opts = (arr) => arr.map((v) => `<option value="${escapeHtml(v)}"></option>`).join('');
-    $('#categoryList').innerHTML = opts(uniq([...used('category'), ...DEFAULT_CATEGORIES]));
-    $('#cityList').innerHTML = opts(uniq([DEFAULT_CITY, ...used('city')]));
+    const c = counts();
+    $('#statTotal').textContent = toFaDigits(c.total);
+    $('#statRetail').textContent = toFaDigits(c.retail);
+    $('#statWholesale').textContent = toFaDigits(c.wholesale);
+    const r = c.total ? (c.retail / c.total) * 100 : 0;
+    const w = c.total ? 100 - r : 0;
+    $('#splitRetail').style.width = `${r}%`;
+    $('#splitWholesale').style.width = `${w}%`;
+    $('#splitRetail').hidden = !c.retail;
+    $('#splitWholesale').hidden = !c.wholesale;
   }
 
   function refreshAll() {
     renderHeader();
-    renderSuggestions();
     renderStats();
+    renderCategorySuggest();
     if (currentTab === 'list') renderList();
   }
 
@@ -411,17 +575,14 @@
   async function runExport(kind) {
     if (!state.units.length) { toast('هنوز واحدی برای خروجی گرفتن ثبت نشده است.', true); return; }
     setBusy(true, kind === 'pdf' ? 'در حال ساخت PDF…' : 'در حال ساخت فایل اکسل…');
-    // let the spinner paint before heavy work
-    await new Promise((r) => setTimeout(r, 50));
+    await new Promise((r) => setTimeout(r, 50)); // let the spinner paint
     try {
       const units = exportUnitsSorted();
       const stamp = window.UnitExport.fileStamp();
       if (kind === 'pdf') {
-        const blob = await window.UnitExport.buildPdf(units);
-        offerFile(blob, `vahedha-${stamp}.pdf`);
+        offerFile(await window.UnitExport.buildPdf(units), `vahedha-${stamp}.pdf`);
       } else {
-        const blob = window.UnitExport.buildXlsx(units);
-        offerFile(blob, `vahedha-${stamp}.xlsx`);
+        offerFile(window.UnitExport.buildXlsx(units), `vahedha-${stamp}.xlsx`);
       }
     } catch (err) {
       console.error(err);
@@ -458,16 +619,20 @@
     }
     const valid = incoming
       .filter((u) => u && typeof u === 'object' && u.fullName)
-      .map((u) => ({
-        id: String(u.id || newId()),
-        fullName: cleanText(u.fullName),
-        mobile: normalizeMobile(u.mobile),
-        city: cleanText(u.city) || DEFAULT_CITY,
-        category: cleanText(u.category),
-        type: u.type === 'عمده' ? 'عمده' : 'خرده',
-        createdAt: u.createdAt || new Date().toISOString(),
-        updatedAt: u.updatedAt || u.createdAt || new Date().toISOString(),
-      }));
+      .map((u) => {
+        const city = cleanText(u.city) || DEFAULT_CITY.name;
+        return {
+          id: String(u.id || newId()),
+          fullName: cleanText(u.fullName),
+          mobile: normalizeMobile(u.mobile),
+          city,
+          province: cleanText(u.province) || provinceOf.get(city) || '',
+          category: cleanText(u.category),
+          type: u.type === 'عمده' ? 'عمده' : 'خرده',
+          createdAt: u.createdAt || new Date().toISOString(),
+          updatedAt: u.updatedAt || u.createdAt || new Date().toISOString(),
+        };
+      });
     if (!valid.length) { toast('در این فایل واحدی پیدا نشد.', true); return; }
 
     const byId = new Map(state.units.map((u) => [u.id, u]));

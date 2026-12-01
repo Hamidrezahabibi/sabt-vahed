@@ -5,82 +5,144 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>ثبت واحدهای صنفی</title>
   <meta name="description" content="ثبت آفلاین واحدهای صنفی جدید و گرفتن خروجی اکسل و PDF">
-  <meta name="theme-color" content="#0f766e">
+  <meta name="theme-color" content="#18215c">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ثبت واحد">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preload" href="fonts/Vazirmatn-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/Estedad-Variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="app-header">
-    <div class="app-header__inner">
-      <div>
-        <h1 class="app-title">ثبت واحدهای صنفی</h1>
-        <p class="app-subtitle" id="headerCount">هنوز واحدی ثبت نشده</p>
+  <!-- SVG icon sprite -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.9 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+    <symbol id="i-briefcase" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8.5 7V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V7M3 12.5h18"/></symbol>
+    <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l-1 12.5H6L5 8Z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/></symbol>
+    <symbol id="i-boxes" viewBox="0 0 24 24"><path d="M3 13h8v8H3zM13 13h8v8h-8zM8 3h8v8H8z"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5"/><path d="M4 16.5v2A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5v-2"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-sheet" viewBox="0 0 24 24"><path d="M14 3H6.5A2.5 2.5 0 0 0 4 5.5v13A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V9l-6-6Z"/><path d="M14 3v6h6M8 13l4 4M12 13l-4 4"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6.5A2.5 2.5 0 0 0 4 5.5v13A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V9l-6-6Z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.3 7.5 9.5 4.3-1.2 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-restore" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5V9h4.5"/></symbol>
+    <symbol id="i-install" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M12 7v7M9.5 11.5 12 14l2.5-2.5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="m8.2 10.8 7.6-4M8.2 13.2l7.6 4"/></symbol>
+  </svg>
+
+  <header class="hero">
+    <div class="hero__inner">
+      <div class="hero__brand">
+        <span class="hero__logo"><svg><use href="#i-briefcase"/></svg></span>
+        <div>
+          <h1 class="hero__title">ثبت واحدهای صنفی</h1>
+          <p class="hero__date" id="todayLabel"></p>
+        </div>
+        <span class="offline-pill" id="offlinePill" hidden>آفلاین</span>
       </div>
-      <span class="offline-pill" id="offlinePill" hidden>آفلاین</span>
+      <div class="hero__stats">
+        <div class="hero-stat"><span class="hero-stat__value" id="heroToday">۰</span><span class="hero-stat__label">ثبت امروز</span></div>
+        <div class="hero-stat"><span class="hero-stat__value" id="heroTotal">۰</span><span class="hero-stat__label">کل واحدها</span></div>
+      </div>
     </div>
   </header>
 
-  <main class="app-main">
+  <main class="main">
     <!-- ثبت / ویرایش -->
     <section class="view" id="view-form" data-view="form">
-      <div class="edit-banner" id="editBanner" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>
-        <span>در حال ویرایش: <strong id="editName"></strong></span>
-      </div>
-
-      <form id="unitForm" class="card form" novalidate autocomplete="off">
-        <div class="field">
-          <label for="fullName">نام و نام خانوادگی</label>
-          <input id="fullName" name="fullName" type="text" required enterkeyhint="next" placeholder="مثلاً علی رضایی">
-          <p class="field-error" data-error-for="fullName"></p>
+      <form id="unitForm" class="card form-card" novalidate autocomplete="off">
+        <div class="card__head">
+          <div>
+            <h2 class="card__title" id="formTitle">ثبت واحد جدید</h2>
+            <p class="card__sub" id="formSub">اطلاعات واحد تازه‌تأسیس را وارد کنید</p>
+          </div>
+          <span class="edit-chip" id="editChip" hidden><svg><use href="#i-pencil"/></svg>ویرایش</span>
         </div>
 
         <div class="field">
-          <label for="mobile">شماره همراه</label>
-          <input id="mobile" name="mobile" type="tel" inputmode="numeric" dir="ltr" maxlength="14" required enterkeyhint="next" placeholder="09xxxxxxxxx">
-          <p class="field-error" data-error-for="mobile"></p>
+          <label class="field__label" for="fullName">نام و نام خانوادگی</label>
+          <div class="input">
+            <svg class="input__icon"><use href="#i-user"/></svg>
+            <input id="fullName" name="fullName" type="text" required enterkeyhint="next" placeholder="مثلاً علی رضایی">
+          </div>
+          <p class="field__error" data-error-for="fullName"></p>
         </div>
 
         <div class="field">
-          <label for="city">شهر</label>
-          <input id="city" name="city" type="text" list="cityList" required enterkeyhint="next" value="قم">
-          <datalist id="cityList"></datalist>
-          <p class="field-error" data-error-for="city"></p>
+          <label class="field__label" for="mobile">شماره همراه</label>
+          <div class="input">
+            <svg class="input__icon"><use href="#i-phone"/></svg>
+            <input id="mobile" name="mobile" type="tel" inputmode="numeric" dir="ltr" maxlength="14" required enterkeyhint="next" placeholder="09xxxxxxxxx">
+          </div>
+          <p class="field__error" data-error-for="mobile"></p>
         </div>
 
         <div class="field">
-          <label for="category">رسته شغلی</label>
-          <input id="category" name="category" type="text" list="categoryList" required enterkeyhint="done" placeholder="مثلاً سوپرمارکت">
-          <datalist id="categoryList"></datalist>
-          <p class="field-error" data-error-for="category"></p>
+          <span class="field__label" id="cityLabel">شهر</span>
+          <button type="button" class="input input--picker" id="cityBtn" aria-labelledby="cityLabel cityValue">
+            <svg class="input__icon"><use href="#i-pin"/></svg>
+            <span class="picker__value">
+              <span id="cityValue">قم</span>
+              <small id="cityProvince">استان قم</small>
+            </span>
+            <svg class="picker__chevron"><use href="#i-chevron-down"/></svg>
+          </button>
+          <p class="field__error" data-error-for="city"></p>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="category">رسته شغلی</label>
+          <div class="input">
+            <svg class="input__icon"><use href="#i-briefcase"/></svg>
+            <input id="category" name="category" type="text" required enterkeyhint="done" placeholder="بنویسید یا از پیشنهادها انتخاب کنید">
+          </div>
+          <div class="suggest" id="categorySuggest" aria-label="پیشنهاد رسته"></div>
+          <p class="field__error" data-error-for="category"></p>
         </div>
 
         <fieldset class="field">
-          <legend>نوع فعالیت</legend>
-          <div class="segmented" role="radiogroup">
-            <label class="segmented__option">
+          <legend class="field__label">نوع فعالیت</legend>
+          <div class="type-options">
+            <label class="type-option type-option--retail">
               <input type="radio" name="type" value="خرده">
-              <span>خرده‌فروشی</span>
+              <span class="type-option__box">
+                <span class="type-option__icon"><svg><use href="#i-bag"/></svg></span>
+                <span class="type-option__text"><strong>خرده‌فروشی</strong><small>فروش به مصرف‌کننده</small></span>
+              </span>
             </label>
-            <label class="segmented__option">
+            <label class="type-option type-option--wholesale">
               <input type="radio" name="type" value="عمده">
-              <span>عمده‌فروشی</span>
+              <span class="type-option__box">
+                <span class="type-option__icon"><svg><use href="#i-boxes"/></svg></span>
+                <span class="type-option__text"><strong>عمده‌فروشی</strong><small>فروش به کسبه</small></span>
+              </span>
             </label>
           </div>
-          <p class="field-error" data-error-for="type"></p>
+          <p class="field__error" data-error-for="type"></p>
         </fieldset>
 
         <div class="form-actions">
-          <button type="submit" class="btn btn-primary btn-block" id="submitBtn">ثبت واحد</button>
+          <button type="submit" class="btn btn--primary btn--block btn--lg" id="submitBtn">
+            <svg><use href="#i-check"/></svg><span id="submitLabel">ثبت واحد</span>
+          </button>
           <div class="edit-actions" id="editActions" hidden>
-            <button type="button" class="btn btn-ghost" id="cancelEditBtn">انصراف</button>
-            <button type="button" class="btn btn-danger-ghost" id="deleteBtn">حذف این واحد</button>
+            <button type="button" class="btn btn--soft" id="cancelEditBtn">انصراف</button>
+            <button type="button" class="btn btn--danger-soft" id="deleteBtn"><svg><use href="#i-trash"/></svg>حذف واحد</button>
           </div>
         </div>
       </form>
@@ -88,110 +150,144 @@
 
     <!-- لیست -->
     <section class="view" id="view-list" data-view="list" hidden>
-      <div class="list-tools">
+      <div class="card list-tools">
         <div class="search">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <svg><use href="#i-search"/></svg>
           <input id="searchInput" type="search" placeholder="جستجو در نام، شماره، رسته، شهر…" enterkeyhint="search">
         </div>
-        <div class="chips" role="tablist" id="filterChips">
-          <button type="button" class="chip is-active" data-filter="all">همه</button>
-          <button type="button" class="chip" data-filter="خرده">خرده</button>
-          <button type="button" class="chip" data-filter="عمده">عمده</button>
+        <div class="seg-filter" id="filterChips" role="tablist">
+          <button type="button" class="seg-filter__btn is-active" data-filter="all">همه <b id="countAll">۰</b></button>
+          <button type="button" class="seg-filter__btn" data-filter="خرده">خرده <b id="countRetail">۰</b></button>
+          <button type="button" class="seg-filter__btn" data-filter="عمده">عمده <b id="countWholesale">۰</b></button>
         </div>
       </div>
-      <p class="list-count" id="listCount"></p>
       <div class="unit-list" id="unitList"></div>
       <div class="empty" id="emptyState" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5 5 4h14l2 5.5"/><path d="M3 9.5h18v1a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0v-1Z"/><path d="M5 13.5V20h14v-6.5"/></svg>
-        <p id="emptyText">هنوز واحدی ثبت نشده است.</p>
+        <div class="empty__art"><svg><use href="#i-list"/></svg></div>
+        <p class="empty__title" id="emptyTitle">هنوز واحدی ثبت نشده</p>
+        <p class="empty__text" id="emptyText">از بخش «ثبت واحد» اولین واحد را اضافه کنید.</p>
       </div>
     </section>
 
     <!-- خروجی -->
     <section class="view" id="view-export" data-view="export" hidden>
-      <div class="stats">
-        <div class="stat"><span class="stat__value" id="statTotal">۰</span><span class="stat__label">کل واحدها</span></div>
-        <div class="stat"><span class="stat__value" id="statRetail">۰</span><span class="stat__label">خرده</span></div>
-        <div class="stat"><span class="stat__value" id="statWholesale">۰</span><span class="stat__label">عمده</span></div>
-      </div>
-
-      <div class="card">
-        <h2 class="card-title">خروجی از کل لیست</h2>
-        <p class="card-text">فایل از همه واحدهای ثبت‌شده و به ترتیب تاریخ ثبت ساخته می‌شود.</p>
-        <div class="export-buttons">
-          <button type="button" class="btn btn-export" id="exportXlsxBtn">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
-            خروجی اکسل
-          </button>
-          <button type="button" class="btn btn-export" id="exportPdfBtn">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6Z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>
-            خروجی PDF
-          </button>
+      <div class="card summary">
+        <div class="summary__top">
+          <div>
+            <p class="summary__label">کل واحدهای ثبت‌شده</p>
+            <p class="summary__value" id="statTotal">۰</p>
+          </div>
+          <span class="summary__icon"><svg><use href="#i-briefcase"/></svg></span>
+        </div>
+        <div class="split" aria-hidden="true"><span class="split__retail" id="splitRetail"></span><span class="split__wholesale" id="splitWholesale"></span></div>
+        <div class="summary__legend">
+          <span><i class="dot dot--retail"></i>خرده‌فروشی <b id="statRetail">۰</b></span>
+          <span><i class="dot dot--wholesale"></i>عمده‌فروشی <b id="statWholesale">۰</b></span>
         </div>
       </div>
 
-      <div class="card">
-        <h2 class="card-title">پشتیبان‌گیری</h2>
-        <p class="card-text">اطلاعات فقط روی همین گوشی ذخیره می‌شود. هر چند وقت یک‌بار فایل پشتیبان بگیرید تا اگر حافظه مرورگر پاک شد، بتوانید اطلاعات را برگردانید.</p>
-        <div class="export-buttons">
-          <button type="button" class="btn btn-ghost" id="backupBtn">گرفتن فایل پشتیبان</button>
-          <button type="button" class="btn btn-ghost" id="restoreBtn">بازگردانی از پشتیبان</button>
-          <input type="file" id="restoreInput" accept=".json,application/json" hidden>
-        </div>
+      <h2 class="section-title">خروجی از کل لیست</h2>
+      <div class="tiles">
+        <button type="button" class="tile tile--excel" id="exportXlsxBtn">
+          <span class="tile__icon"><svg><use href="#i-sheet"/></svg></span>
+          <span class="tile__text"><strong>خروجی اکسل</strong><small>فایل xlsx، قابل ویرایش و مرتب‌سازی</small></span>
+          <svg class="tile__chevron"><use href="#i-chevron-left"/></svg>
+        </button>
+        <button type="button" class="tile tile--pdf" id="exportPdfBtn">
+          <span class="tile__icon"><svg><use href="#i-file"/></svg></span>
+          <span class="tile__text"><strong>خروجی PDF</strong><small>جدول A4، آمادهٔ چاپ و ارسال</small></span>
+          <svg class="tile__chevron"><use href="#i-chevron-left"/></svg>
+        </button>
       </div>
 
-      <div class="card" id="installCard">
-        <h2 class="card-title">نصب روی گوشی</h2>
-        <button type="button" class="btn btn-primary btn-block" id="installBtn" hidden>نصب برنامه روی گوشی</button>
-        <ul class="install-help">
-          <li><strong>اندروید (Chrome):</strong> منوی ⋮ ← «افزودن به صفحهٔ اصلی» یا «نصب برنامه».</li>
-          <li><strong>آیفون (Safari):</strong> دکمهٔ اشتراک‌گذاری ← «Add to Home Screen».</li>
-          <li>بعد از یک‌بار باز شدن، برنامه بدون اینترنت هم کار می‌کند.</li>
+      <h2 class="section-title">پشتیبان‌گیری</h2>
+      <p class="section-note">اطلاعات فقط روی همین گوشی ذخیره می‌شود. هر چند وقت یک‌بار فایل پشتیبان بگیرید.</p>
+      <div class="tiles">
+        <button type="button" class="tile" id="backupBtn">
+          <span class="tile__icon"><svg><use href="#i-shield"/></svg></span>
+          <span class="tile__text"><strong>گرفتن فایل پشتیبان</strong><small>ذخیرهٔ همهٔ اطلاعات در یک فایل</small></span>
+          <svg class="tile__chevron"><use href="#i-chevron-left"/></svg>
+        </button>
+        <button type="button" class="tile" id="restoreBtn">
+          <span class="tile__icon"><svg><use href="#i-restore"/></svg></span>
+          <span class="tile__text"><strong>بازگردانی از پشتیبان</strong><small>برگرداندن اطلاعات از فایل پشتیبان</small></span>
+          <svg class="tile__chevron"><use href="#i-chevron-left"/></svg>
+        </button>
+        <input type="file" id="restoreInput" accept=".json,application/json" hidden>
+      </div>
+
+      <h2 class="section-title">نصب روی گوشی</h2>
+      <div class="card install">
+        <button type="button" class="btn btn--primary btn--block" id="installBtn" hidden><svg><use href="#i-install"/></svg>نصب برنامه روی گوشی</button>
+        <ul class="install__steps">
+          <li><b>اندروید (Chrome):</b> منوی ⋮ ← «نصب برنامه» یا «افزودن به صفحهٔ اصلی»</li>
+          <li><b>آیفون (Safari):</b> دکمهٔ اشتراک‌گذاری ← «<bdi>Add to Home Screen</bdi>»</li>
+          <li>بعد از یک‌بار باز شدن، بدون اینترنت هم کار می‌کند.</li>
         </ul>
       </div>
     </section>
   </main>
 
   <nav class="tabbar" aria-label="بخش‌ها">
-    <button type="button" class="tab is-active" data-tab="form">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
-      <span id="tabFormLabel">ثبت واحد</span>
-    </button>
-    <button type="button" class="tab" data-tab="list">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>
-      <span>لیست واحدها</span>
-    </button>
-    <button type="button" class="tab" data-tab="export">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
-      <span>خروجی</span>
-    </button>
+    <div class="tabbar__inner">
+      <button type="button" class="tab is-active" data-tab="form">
+        <svg><use href="#i-plus"/></svg><span id="tabFormLabel">ثبت واحد</span>
+      </button>
+      <button type="button" class="tab" data-tab="list">
+        <svg><use href="#i-list"/></svg><span>لیست واحدها</span>
+      </button>
+      <button type="button" class="tab" data-tab="export">
+        <svg><use href="#i-download"/></svg><span>خروجی</span>
+      </button>
+    </div>
   </nav>
 
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite">
+    <svg class="toast__icon" id="toastIcon"><use href="#i-check"/></svg><span id="toastText"></span>
+  </div>
 
   <div class="update-bar" id="updateBar" hidden>
     <span>نسخهٔ جدید برنامه آماده است.</span>
-    <button type="button" class="btn btn-small" id="updateBtn">به‌روزرسانی</button>
+    <button type="button" class="btn btn--light btn--sm" id="updateBtn">به‌روزرسانی</button>
   </div>
+
+  <!-- انتخاب شهر -->
+  <dialog class="sheet" id="citySheet" aria-labelledby="citySheetTitle">
+    <div class="sheet__panel">
+      <div class="sheet__handle"></div>
+      <div class="sheet__head">
+        <h3 class="sheet__title" id="citySheetTitle">انتخاب شهر</h3>
+        <button type="button" class="icon-btn" id="citySheetClose" aria-label="بستن"><svg><use href="#i-x"/></svg></button>
+      </div>
+      <div class="search search--sheet">
+        <svg><use href="#i-search"/></svg>
+        <input id="citySearch" type="search" placeholder="جستجوی شهر یا استان…" enterkeyhint="search" autocomplete="off">
+      </div>
+      <div class="sheet__quick" id="cityQuick"></div>
+      <div class="sheet__list" id="cityOptions"></div>
+    </div>
+  </dialog>
 
   <dialog class="dialog" id="confirmDialog">
     <form method="dialog">
+      <span class="dialog__icon" id="confirmIcon"><svg><use href="#i-alert"/></svg></span>
       <h3 class="dialog__title" id="confirmTitle"></h3>
       <p class="dialog__text" id="confirmText"></p>
       <div class="dialog__actions">
-        <button value="cancel" class="btn btn-ghost">انصراف</button>
-        <button value="ok" class="btn btn-primary" id="confirmOk">تأیید</button>
+        <button value="cancel" class="btn btn--soft">انصراف</button>
+        <button value="ok" class="btn btn--primary" id="confirmOk">تأیید</button>
       </div>
     </form>
   </dialog>
 
   <dialog class="dialog" id="fileDialog">
+    <span class="dialog__icon dialog__icon--ok"><svg><use href="#i-check"/></svg></span>
     <h3 class="dialog__title">فایل آماده است</h3>
-    <p class="dialog__text" id="fileDialogName" dir="ltr"></p>
+    <p class="dialog__file" id="fileDialogName" dir="ltr"></p>
     <div class="dialog__actions dialog__actions--stack">
-      <button type="button" class="btn btn-primary" id="fileDownloadBtn">دانلود و ذخیره</button>
-      <button type="button" class="btn btn-ghost" id="fileShareBtn" hidden>ارسال / اشتراک‌گذاری</button>
-      <button type="button" class="btn btn-ghost" id="fileCloseBtn">بستن</button>
+      <button type="button" class="btn btn--primary" id="fileDownloadBtn"><svg><use href="#i-download"/></svg>دانلود و ذخیره</button>
+      <button type="button" class="btn btn--soft" id="fileShareBtn" hidden><svg><use href="#i-share"/></svg>ارسال / اشتراک‌گذاری</button>
+      <button type="button" class="btn btn--ghost" id="fileCloseBtn">بستن</button>
     </div>
   </dialog>
 
@@ -199,6 +295,7 @@
     <div class="busy__box"><span class="spinner"></span><span id="busyText">در حال ساخت فایل…</span></div>
   </div>
 
+  <script src="cities.js" defer></script>
   <script src="vendor/xlsx.full.min.js" defer></script>
   <script src="vendor/jspdf.umd.min.js" defer></script>
   <script src="export.js" defer></script>

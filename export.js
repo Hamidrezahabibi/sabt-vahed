@@ -58,10 +58,11 @@
   const MARGIN = 90;
   const HEAD_H = 66;
   const ROW_H = 58;
-  const TABLE_TOP = 270;
+  const TABLE_TOP = 300;
   const FOOTER_H = 120;
   const ROWS_PER_PAGE = Math.floor((PAGE_H - TABLE_TOP - HEAD_H - FOOTER_H) / ROW_H);
   const FONT = 'Vazirmatn, Tahoma, sans-serif';
+  const FONT_DISPLAY = 'Estedad, Vazirmatn, Tahoma, sans-serif';
 
   const COLS = [
     { title: 'ردیف', w: 0.07, align: 'center', get: (u, i) => toFa(i + 1) },
@@ -74,10 +75,17 @@
   ];
 
   const C = {
-    ink: '#17201e', muted: '#5f6b68', line: '#d5dedb',
-    head: '#0f766e', headInk: '#ffffff', zebra: '#f2f6f5',
-    wholesale: '#6d28d9', retail: '#0f766e',
+    ink: '#121735', muted: '#6b7191', line: '#e3e6f0',
+    hero1: '#121a4a', hero2: '#22307f', hero3: '#3446c0', saffron: '#e59a1c',
+    head: '#e8ebfc', headInk: '#24318a', zebra: '#f7f8fc',
+    wholesale: '#b8680a', wholesaleSoft: '#fcf0da', retail: '#0b8f85', retailSoft: '#dcf4f0',
   };
+
+  function rounded(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+    else ctx.rect(x, y, w, h);
+  }
 
   function fitText(ctx, text, maxW) {
     text = String(text ?? '');
@@ -100,19 +108,20 @@
     const right = PAGE_W - MARGIN;
     const tableW = PAGE_W - MARGIN * 2;
 
-    // Title block
-    ctx.fillStyle = C.ink;
+    // Title band
+    const band = ctx.createLinearGradient(PAGE_W, 0, 0, 240);
+    band.addColorStop(0, C.hero1); band.addColorStop(0.55, C.hero2); band.addColorStop(1, C.hero3);
+    ctx.fillStyle = band;
+    ctx.fillRect(0, 0, PAGE_W, 236);
+    ctx.fillStyle = C.saffron;
+    ctx.fillRect(0, 236, PAGE_W, 7);
     ctx.textAlign = 'right';
-    ctx.font = `700 46px ${FONT}`;
-    ctx.fillText('لیست واحدهای صنفی ثبت‌شده', right, 130);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `800 50px ${FONT_DISPLAY}`;
+    ctx.fillText('لیست واحدهای صنفی ثبت‌شده', right, 104);
     ctx.font = `400 27px ${FONT}`;
-    ctx.fillStyle = C.muted;
-    ctx.fillText(summary, right, 196);
-    ctx.strokeStyle = C.head;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(MARGIN, 236); ctx.lineTo(right, 236);
-    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.82)';
+    ctx.fillText(summary, right, 172);
 
     // column x positions (right to left)
     const xs = [];
@@ -132,7 +141,8 @@
     // header row
     let y = TABLE_TOP;
     ctx.fillStyle = C.head;
-    ctx.fillRect(MARGIN, y, tableW, HEAD_H);
+    rounded(ctx, MARGIN, y, tableW, HEAD_H, 14);
+    ctx.fill();
     COLS.forEach((col, i) => cellText(col.title, i, y + HEAD_H / 2 + 2, `700 25px ${FONT}`, C.headInk));
     y += HEAD_H;
 
@@ -142,7 +152,15 @@
       COLS.forEach((col, i) => {
         let color = C.ink;
         let font = `400 25px ${FONT}`;
-        if (i === 5) { color = u.type === 'عمده' ? C.wholesale : C.retail; font = `700 24px ${FONT}`; }
+        if (i === 5) {
+          const wholesale = u.type === 'عمده';
+          const { x1, x2 } = xs[i];
+          ctx.fillStyle = wholesale ? C.wholesaleSoft : C.retailSoft;
+          rounded(ctx, (x1 + x2) / 2 - 42, y + 12, 84, ROW_H - 24, 17);
+          ctx.fill();
+          color = wholesale ? C.wholesale : C.retail;
+          font = `700 22px ${FONT}`;
+        }
         if (i === 0) color = C.muted;
         cellText(col.get(u, startIndex + r), i, y + ROW_H / 2 + 2, font, color);
       });
@@ -154,16 +172,19 @@
     ctx.lineWidth = 1.5;
     const bottom = y;
     ctx.beginPath();
-    for (let ly = TABLE_TOP + HEAD_H; ly <= bottom + 0.5; ly += ROW_H) { ctx.moveTo(MARGIN, ly); ctx.lineTo(right, ly); }
-    xs.forEach(({ x1 }) => { ctx.moveTo(x1, TABLE_TOP + HEAD_H); ctx.lineTo(x1, bottom); });
-    ctx.moveTo(right, TABLE_TOP + HEAD_H); ctx.lineTo(right, bottom);
+    for (let ly = TABLE_TOP + HEAD_H + ROW_H; ly <= bottom + 0.5; ly += ROW_H) { ctx.moveTo(MARGIN, ly); ctx.lineTo(right, ly); }
     ctx.stroke();
 
     // footer
+    ctx.strokeStyle = C.line;
+    ctx.beginPath(); ctx.moveTo(MARGIN, PAGE_H - 104); ctx.lineTo(right, PAGE_H - 104); ctx.stroke();
     ctx.font = `400 23px ${FONT}`;
     ctx.fillStyle = C.muted;
-    ctx.textAlign = 'center';
-    ctx.fillText(`صفحهٔ ${toFa(pageIndex + 1)} از ${toFa(pageCount)}`, PAGE_W / 2, PAGE_H - 70);
+    ctx.textAlign = 'left';
+    ctx.fillText(`صفحهٔ ${toFa(pageIndex + 1)} از ${toFa(pageCount)}`, MARGIN, PAGE_H - 70);
+    ctx.textAlign = 'right';
+    ctx.font = `700 23px ${FONT_DISPLAY}`;
+    ctx.fillText('ثبت واحدهای صنفی', right, PAGE_H - 70);
     ctx.restore();
   }
 
@@ -172,6 +193,7 @@
       await Promise.all([
         document.fonts.load(`400 25px Vazirmatn`),
         document.fonts.load(`700 25px Vazirmatn`),
+        document.fonts.load(`800 50px Estedad`),
       ]).catch(() => {});
     }
     const { jsPDF } = window.jspdf;

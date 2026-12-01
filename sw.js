@@ -1,16 +1,17 @@
 /* Offline cache. Bump CACHE when any file changes so phones pick up the new version. */
-const CACHE = 'sabt-vahed-v1';
+const CACHE = 'sabt-vahed-v2';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
   './export.js',
+  './cities.js',
   './manifest.webmanifest',
   './vendor/xlsx.full.min.js',
   './vendor/jspdf.umd.min.js',
-  './fonts/Vazirmatn-Regular.woff2',
-  './fonts/Vazirmatn-Bold.woff2',
+  './fonts/Vazirmatn-Variable.woff2',
+  './fonts/Estedad-Variable.woff2',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',

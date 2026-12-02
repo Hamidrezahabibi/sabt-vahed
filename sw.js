@@ -5,7 +5,7 @@
  * - Fonts, libraries and icons are cache-first.
  * Bump VERSION on every release (keep it equal to APP_VERSION in app.js).
  */
-const VERSION = '4';
+const VERSION = '5';
 const CACHE = 'sabt-vahed-v' + VERSION;
 const NETWORK_TIMEOUT = 4000;
 
@@ -52,11 +52,14 @@ self.addEventListener('activate', (event) => {
     const old = (await caches.keys()).filter((k) => k.startsWith('sabt-vahed-') && k !== CACHE);
     await Promise.all(old.map((k) => caches.delete(k)));
     await self.clients.claim();
-    // Upgrading from an older version: reload open windows so the new UI shows right away.
-    if (old.length) {
-      const wins = await self.clients.matchAll({ type: 'window' });
-      wins.forEach((w) => { try { w.navigate(w.url); } catch (e) { /* page shows its own update bar */ } });
-    }
+    const wins = await self.clients.matchAll({ type: 'window' });
+    // v1/v2 pages were served cache-first and cannot refresh themselves: reload them.
+    // Newer pages decide for themselves (they never reload over a half-filled form).
+    const legacy = old.some((k) => k === 'sabt-vahed-v1' || k === 'sabt-vahed-v2');
+    wins.forEach((w) => {
+      if (legacy) { try { w.navigate(w.url); } catch (e) { /* ignore */ } }
+      else w.postMessage({ type: 'sw-activated', version: VERSION });
+    });
   })());
 });
 

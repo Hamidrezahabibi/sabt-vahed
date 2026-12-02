@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '4'; // keep equal to VERSION in sw.js
+  const APP_VERSION = '5'; // keep equal to VERSION in sw.js
   const STORE_KEY = 'sabt-vahed:units:v1';
   const DEFAULT_CITY = { name: 'قم', province: 'قم' };
   const DEFAULT_CATEGORIES = [
@@ -148,8 +148,17 @@
   const fields = {
     fullName: $('#fullName'),
     mobile: $('#mobile'),
+    address: $('#address'),
     category: $('#category'),
   };
+
+  // let the address box grow with its text
+  const autoGrow = () => {
+    fields.address.style.height = 'auto';
+    const h = fields.address.scrollHeight; // 0 while the form is hidden
+    fields.address.style.height = h ? `${Math.min(h, 160)}px` : '';
+  };
+  fields.address.addEventListener('input', autoGrow);
 
   function setError(name, msg) {
     const p = $(`[data-error-for="${name}"]`);
@@ -157,7 +166,7 @@
     const field = p && p.closest('.field');
     if (field) field.classList.toggle('has-error', !!msg);
   }
-  function clearErrors() { ['fullName', 'mobile', 'city', 'category', 'type'].forEach((n) => setError(n, '')); }
+  function clearErrors() { ['fullName', 'mobile', 'city', 'address', 'category', 'type'].forEach((n) => setError(n, '')); }
 
   function readForm() {
     const typeInput = form.querySelector('input[name="type"]:checked');
@@ -166,6 +175,7 @@
       mobile: normalizeMobile(fields.mobile.value),
       city: cleanText(state.formCity.name),
       province: cleanText(state.formCity.province),
+      address: cleanText(fields.address.value),
       category: cleanText(fields.category.value),
       type: typeInput ? typeInput.value : '',
     };
@@ -179,6 +189,7 @@
     if (!data.mobile) fail('mobile', 'شماره همراه را وارد کنید.');
     else if (!isValidMobile(data.mobile)) fail('mobile', 'شماره همراه باید ۱۱ رقم و با ۰۹ شروع شود.');
     if (!data.city) fail('city', 'شهر را انتخاب کنید.');
+    if (!data.address) fail('address', 'آدرس واحد را وارد کنید.');
     if (!data.category) fail('category', 'رسته شغلی را وارد کنید.');
     if (!data.type) fail('type', 'عمده یا خرده بودن را انتخاب کنید.');
     if (firstBad) {
@@ -200,10 +211,12 @@
   function fillForm(u) {
     fields.fullName.value = u.fullName;
     fields.mobile.value = u.mobile;
+    fields.address.value = u.address || '';
     fields.category.value = u.category;
     setFormCity(u.city, u.province || provinceOf.get(u.city) || '');
     form.querySelectorAll('input[name="type"]').forEach((r) => { r.checked = r.value === u.type; });
     renderCategorySuggest();
+    requestAnimationFrame(autoGrow);
   }
 
   function resetForm() {
@@ -211,6 +224,7 @@
     setFormCity(DEFAULT_CITY.name, DEFAULT_CITY.province);
     clearErrors();
     renderCategorySuggest();
+    autoGrow();
   }
 
   function setEditUi(unit) {
@@ -300,7 +314,7 @@
   });
 
   // Enter key moves to the next field instead of submitting early
-  const order = [fields.fullName, fields.mobile, fields.category];
+  const order = [fields.fullName, fields.mobile, fields.address, fields.category];
   order.forEach((input, i) => {
     input.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter') return;
@@ -424,7 +438,7 @@
     const q = searchKey(state.query);
     return state.units
       .filter((u) => state.filter === 'all' || u.type === state.filter)
-      .filter((u) => !q || [u.fullName, u.mobile, u.city, u.category, u.province].some((v) => v && searchKey(v).includes(q)))
+      .filter((u) => !q || [u.fullName, u.mobile, u.city, u.address, u.category, u.province].some((v) => v && searchKey(v).includes(q)))
       .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
   }
 
@@ -446,6 +460,7 @@
         <span class="unit__row"><span class="unit__name">${escapeHtml(u.fullName)}</span>
           <span class="badge ${wholesale ? 'badge--wholesale' : 'badge--retail'}">${escapeHtml(u.type)}</span></span>
         <span class="unit__meta">${escapeHtml(u.category)} · ${escapeHtml(u.city)}</span>
+        ${u.address ? `<span class="unit__addr">${escapeHtml(u.address)}</span>` : ''}
         <span class="unit__phone">${toFaDigits(escapeHtml(u.mobile))}</span>
       </span>
       ${icon('chevron-left', 'unit__go')}
@@ -628,6 +643,7 @@
           mobile: normalizeMobile(u.mobile),
           city,
           province: cleanText(u.province) || provinceOf.get(city) || '',
+          address: cleanText(u.address),
           category: cleanText(u.category),
           type: u.type === 'عمده' ? 'عمده' : 'خرده',
           createdAt: u.createdAt || new Date().toISOString(),
@@ -678,7 +694,8 @@
 
   // a half-filled form should not be wiped by an automatic reload
   const formIsBlank = () => !state.editingId
-    && !fields.fullName.value.trim() && !fields.mobile.value.trim() && !fields.category.value.trim();
+    && !fields.fullName.value.trim() && !fields.mobile.value.trim()
+    && !fields.address.value.trim() && !fields.category.value.trim();
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     const hadController = !!navigator.serviceWorker.controller;
@@ -686,8 +703,11 @@
     const regPromise = navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
       .catch((err) => { console.warn('SW registration failed', err); return null; });
 
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (!hadController || reloading) return;
+    // A newly activated worker announces its version. Pages loaded from the network are
+    // usually already that version; only an out-of-date page needs to reload.
+    navigator.serviceWorker.addEventListener('message', (e) => {
+      const msg = e.data || {};
+      if (msg.type !== 'sw-activated' || msg.version === APP_VERSION || !hadController || reloading) return;
       if (formIsBlank()) { reloading = true; location.reload(); } else { $('#updateBar').hidden = false; }
     });
     $('#updateBtn').addEventListener('click', () => location.reload());

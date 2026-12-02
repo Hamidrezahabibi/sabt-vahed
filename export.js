@@ -30,9 +30,9 @@
   // ---------------- Excel ----------------
   function buildXlsx(units) {
     const XLSX = window.XLSX;
-    const header = ['ردیف', 'نام و نام خانوادگی', 'شماره همراه', 'شهر', 'رسته شغلی', 'عمده / خرده', 'تاریخ ثبت'];
+    const header = ['ردیف', 'نام و نام خانوادگی', 'شماره همراه', 'شهر', 'آدرس', 'رسته شغلی', 'عمده / خرده', 'تاریخ ثبت'];
     const rows = units.map((u, i) => [
-      i + 1, u.fullName, String(u.mobile), u.city, u.category, u.type, jalaliLatin(u.createdAt),
+      i + 1, u.fullName, String(u.mobile), u.city, u.address || '', u.category, u.type, jalaliLatin(u.createdAt),
     ]);
     const ws = XLSX.utils.aoa_to_sheet([header, ...rows]);
     // keep phone numbers as text so the leading zero survives
@@ -40,7 +40,7 @@
       const cell = ws[XLSX.utils.encode_cell({ r, c: 2 })];
       if (cell) { cell.t = 's'; cell.z = '@'; }
     }
-    ws['!cols'] = [{ wch: 6 }, { wch: 28 }, { wch: 15 }, { wch: 12 }, { wch: 24 }, { wch: 12 }, { wch: 12 }];
+    ws['!cols'] = [{ wch: 6 }, { wch: 26 }, { wch: 15 }, { wch: 12 }, { wch: 48 }, { wch: 22 }, { wch: 12 }, { wch: 12 }];
     ws['!autofilter'] = { ref: ws['!ref'] };
 
     const wb = XLSX.utils.book_new();
@@ -52,26 +52,28 @@
 
   // ---------------- PDF ----------------
   // Pages are drawn on a canvas (the browser shapes Persian text correctly there)
-  // and placed into an A4 PDF as images.
-  const PAGE_W = 1654;           // A4 @ 200dpi
-  const PAGE_H = 2339;
+  // and placed into a landscape A4 PDF as images.
+  const PAGE_W = 2339;           // A4 landscape @ 200dpi
+  const PAGE_H = 1654;
   const MARGIN = 90;
-  const HEAD_H = 66;
-  const ROW_H = 58;
-  const TABLE_TOP = 300;
-  const FOOTER_H = 120;
+  const BAND_H = 196;
+  const HEAD_H = 62;
+  const ROW_H = 70;
+  const TABLE_TOP = 244;
+  const FOOTER_H = 100;
   const ROWS_PER_PAGE = Math.floor((PAGE_H - TABLE_TOP - HEAD_H - FOOTER_H) / ROW_H);
   const FONT = 'Vazirmatn, Tahoma, sans-serif';
   const FONT_DISPLAY = 'Estedad, Vazirmatn, Tahoma, sans-serif';
 
   const COLS = [
-    { title: 'ردیف', w: 0.07, align: 'center', get: (u, i) => toFa(i + 1) },
-    { title: 'نام و نام خانوادگی', w: 0.25, align: 'right', get: (u) => u.fullName },
-    { title: 'شماره همراه', w: 0.16, align: 'center', get: (u) => toFa(u.mobile) },
-    { title: 'شهر', w: 0.11, align: 'right', get: (u) => u.city },
-    { title: 'رسته شغلی', w: 0.21, align: 'right', get: (u) => u.category },
-    { title: 'نوع', w: 0.08, align: 'center', get: (u) => u.type },
-    { title: 'تاریخ ثبت', w: 0.12, align: 'center', get: (u) => toFa(jalaliLatin(u.createdAt)) },
+    { title: 'ردیف', w: 0.045, align: 'center', muted: true, get: (u, i) => toFa(i + 1) },
+    { title: 'نام و نام خانوادگی', w: 0.15, align: 'right', get: (u) => u.fullName },
+    { title: 'شماره همراه', w: 0.105, align: 'center', get: (u) => toFa(u.mobile) },
+    { title: 'شهر', w: 0.08, align: 'right', get: (u) => u.city },
+    { title: 'آدرس', w: 0.315, align: 'right', wrap: true, get: (u) => u.address || '' },
+    { title: 'رسته شغلی', w: 0.14, align: 'right', get: (u) => u.category },
+    { title: 'نوع', w: 0.07, align: 'center', pill: true, get: (u) => u.type },
+    { title: 'تاریخ ثبت', w: 0.095, align: 'center', get: (u) => toFa(jalaliLatin(u.createdAt)) },
   ];
 
   const C = {
@@ -98,6 +100,22 @@
     return text.slice(0, lo) + '…';
   }
 
+  /** Break text into at most maxLines lines that fit maxW (last line gets an ellipsis). */
+  function wrapLines(ctx, text, maxW, maxLines) {
+    const words = String(text ?? '').split(' ').filter(Boolean);
+    const lines = [];
+    let cur = '';
+    for (let i = 0; i < words.length; i++) {
+      const next = cur ? `${cur} ${words[i]}` : words[i];
+      if (ctx.measureText(next).width <= maxW || !cur) { cur = next; continue; }
+      lines.push(cur);
+      cur = words[i];
+      if (lines.length === maxLines - 1) { cur = words.slice(i).join(' '); break; }
+    }
+    if (cur) lines.push(cur);
+    return lines.slice(0, maxLines).map((l) => fitText(ctx, l, maxW));
+  }
+
   function drawPage(ctx, units, pageIndex, pageCount, startIndex, summary) {
     ctx.save();
     ctx.fillStyle = '#ffffff';
@@ -109,33 +127,35 @@
     const tableW = PAGE_W - MARGIN * 2;
 
     // Title band
-    const band = ctx.createLinearGradient(PAGE_W, 0, 0, 240);
+    const band = ctx.createLinearGradient(PAGE_W, 0, 0, BAND_H);
     band.addColorStop(0, C.hero1); band.addColorStop(0.55, C.hero2); band.addColorStop(1, C.hero3);
     ctx.fillStyle = band;
-    ctx.fillRect(0, 0, PAGE_W, 236);
+    ctx.fillRect(0, 0, PAGE_W, BAND_H);
     ctx.fillStyle = C.saffron;
-    ctx.fillRect(0, 236, PAGE_W, 7);
+    ctx.fillRect(0, BAND_H, PAGE_W, 7);
     ctx.textAlign = 'right';
     ctx.fillStyle = '#ffffff';
-    ctx.font = `800 50px ${FONT_DISPLAY}`;
-    ctx.fillText('لیست واحدهای صنفی ثبت‌شده', right, 104);
-    ctx.font = `400 27px ${FONT}`;
+    ctx.font = `800 48px ${FONT_DISPLAY}`;
+    ctx.fillText('لیست واحدهای صنفی ثبت‌شده', right, 82);
+    ctx.font = `400 26px ${FONT}`;
     ctx.fillStyle = 'rgba(255,255,255,.82)';
-    ctx.fillText(summary, right, 172);
+    ctx.fillText(summary, right, 146);
 
     // column x positions (right to left)
     const xs = [];
     let x = right;
     COLS.forEach((col) => { const w = col.w * tableW; xs.push({ x1: x - w, x2: x, w }); x -= w; });
 
-    const cellText = (text, i, y, font, color) => {
-      const { x1, x2, w } = xs[i];
-      const pad = 14;
-      ctx.font = font;
-      ctx.fillStyle = color;
-      const t = fitText(ctx, text, w - pad * 2);
+    const pad = 14;
+    const put = (t, i, y) => {
+      const { x1, x2 } = xs[i];
       if (COLS[i].align === 'center') { ctx.textAlign = 'center'; ctx.fillText(t, (x1 + x2) / 2, y); }
       else { ctx.textAlign = 'right'; ctx.fillText(t, x2 - pad, y); }
+    };
+    const cellText = (text, i, y, font, color) => {
+      ctx.font = font;
+      ctx.fillStyle = color;
+      put(fitText(ctx, text, xs[i].w - pad * 2), i, y);
     };
 
     // header row
@@ -149,20 +169,27 @@
     // rows
     units.forEach((u, r) => {
       if (r % 2 === 1) { ctx.fillStyle = C.zebra; ctx.fillRect(MARGIN, y, tableW, ROW_H); }
+      const mid = y + ROW_H / 2 + 2;
       COLS.forEach((col, i) => {
-        let color = C.ink;
-        let font = `400 25px ${FONT}`;
-        if (i === 5) {
+        const text = col.get(u, startIndex + r);
+        if (col.wrap) {
+          ctx.font = `400 22px ${FONT}`;
+          ctx.fillStyle = C.ink;
+          const lines = wrapLines(ctx, text, xs[i].w - pad * 2, 2);
+          const lh = 29;
+          lines.forEach((ln, k) => put(ln, i, mid + (k - (lines.length - 1) / 2) * lh));
+          return;
+        }
+        if (col.pill) {
           const wholesale = u.type === 'عمده';
           const { x1, x2 } = xs[i];
           ctx.fillStyle = wholesale ? C.wholesaleSoft : C.retailSoft;
-          rounded(ctx, (x1 + x2) / 2 - 42, y + 12, 84, ROW_H - 24, 17);
+          rounded(ctx, (x1 + x2) / 2 - 42, mid - 19, 84, 36, 17);
           ctx.fill();
-          color = wholesale ? C.wholesale : C.retail;
-          font = `700 22px ${FONT}`;
+          cellText(text, i, mid, `700 22px ${FONT}`, wholesale ? C.wholesale : C.retail);
+          return;
         }
-        if (i === 0) color = C.muted;
-        cellText(col.get(u, startIndex + r), i, y + ROW_H / 2 + 2, font, color);
+        cellText(text, i, mid, `400 24px ${FONT}`, col.muted ? C.muted : C.ink);
       });
       y += ROW_H;
     });
@@ -177,14 +204,14 @@
 
     // footer
     ctx.strokeStyle = C.line;
-    ctx.beginPath(); ctx.moveTo(MARGIN, PAGE_H - 104); ctx.lineTo(right, PAGE_H - 104); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(MARGIN, PAGE_H - 84); ctx.lineTo(right, PAGE_H - 84); ctx.stroke();
     ctx.font = `400 23px ${FONT}`;
     ctx.fillStyle = C.muted;
     ctx.textAlign = 'left';
-    ctx.fillText(`صفحهٔ ${toFa(pageIndex + 1)} از ${toFa(pageCount)}`, MARGIN, PAGE_H - 70);
+    ctx.fillText(`صفحهٔ ${toFa(pageIndex + 1)} از ${toFa(pageCount)}`, MARGIN, PAGE_H - 50);
     ctx.textAlign = 'right';
     ctx.font = `700 23px ${FONT_DISPLAY}`;
-    ctx.fillText('ثبت واحدهای صنفی', right, PAGE_H - 70);
+    ctx.fillText('ثبت واحدهای صنفی', right, PAGE_H - 50);
     ctx.restore();
   }
 
@@ -197,7 +224,7 @@
       ]).catch(() => {});
     }
     const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
+    const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape', compress: true });
     pdf.setProperties({ title: 'لیست واحدهای صنفی' });
 
     const canvas = document.createElement('canvas');
@@ -215,7 +242,7 @@
       const start = p * ROWS_PER_PAGE;
       drawPage(ctx, units.slice(start, start + ROWS_PER_PAGE), p, pageCount, start, summary);
       if (p > 0) pdf.addPage();
-      pdf.addImage(canvas.toDataURL('image/jpeg', 0.85), 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.85), 'JPEG', 0, 0, 297, 210, undefined, 'FAST');
       // yield so the UI stays responsive on long lists
       await new Promise((r) => setTimeout(r, 0));
     }

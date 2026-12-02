@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="preload" href="fonts/Vazirmatn-Variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/Estedad-Variable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
   <!-- SVG icon sprite -->
@@ -25,6 +25,11 @@
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.9 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
     <symbol id="i-briefcase" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8.5 7V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V7M3 12.5h18"/></symbol>
     <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5H15V15h-6v5.5H5.5A1.5 1.5 0 0 1 4 19v-8.5Z"/></symbol>
+    <symbol id="i-sms" viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v10a1.5 1.5 0 0 1-1.5 1.5H9l-4.5 3.5V17H5.5A1.5 1.5 0 0 1 4 15.5v-10Z"/><path d="M8 9h8M8 12.5h5"/></symbol>
+    <symbol id="i-call" viewBox="0 0 24 24"><path d="M6.6 3.5h2.6l1.3 4.2-2 1.4a12 12 0 0 0 6.4 6.4l1.4-2 4.2 1.3v2.6a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2Z"/></symbol>
+    <symbol id="i-visit" viewBox="0 0 24 24"><path d="M6 21V4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21"/><path d="M3.5 21h17"/><circle cx="14.5" cy="12.5" r="1"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
     <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l-1 12.5H6L5 8Z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/></symbol>
     <symbol id="i-boxes" viewBox="0 0 24 24"><path d="M3 13h8v8H3zM13 13h8v8h-8zM8 3h8v8H8z"/></symbol>
     <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
@@ -179,6 +184,44 @@
       </div>
     </section>
 
+    <!-- جزئیات واحد و پیگیری‌ها -->
+    <section class="view" id="view-unit" data-view="unit" hidden>
+      <button type="button" class="back-btn" id="unitBackBtn"><svg><use href="#i-chevron-right"/></svg>بازگشت به لیست</button>
+
+      <div class="card ud">
+        <div class="ud__head">
+          <span class="unit__avatar ud__avatar" id="udAvatar"></span>
+          <div class="ud__title">
+            <h2 class="ud__name" id="udName"></h2>
+            <span class="badge" id="udType"></span>
+          </div>
+        </div>
+        <dl class="ud__info">
+          <div><dt>شماره همراه</dt><dd id="udMobile" class="ud__ltr"></dd></div>
+          <div><dt>شهر</dt><dd id="udCity"></dd></div>
+          <div><dt>آدرس</dt><dd id="udAddress"></dd></div>
+          <div><dt>رسته شغلی</dt><dd id="udCategory"></dd></div>
+          <div><dt>تاریخ ثبت</dt><dd id="udDate"></dd></div>
+        </dl>
+        <div class="ud__actions">
+          <a class="act-btn act-btn--call" id="udCall" href="#"><svg><use href="#i-call"/></svg>تماس</a>
+          <a class="act-btn act-btn--sms" id="udSms" href="#"><svg><use href="#i-sms"/></svg>پیامک</a>
+          <button type="button" class="act-btn" id="udEdit"><svg><use href="#i-pencil"/></svg>ویرایش</button>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <h2 class="section-title">پیگیری‌ها و بازخوردها <b id="udActCount"></b></h2>
+        <button type="button" class="btn btn--primary btn--sm" id="addActivityBtn"><svg><use href="#i-plus"/></svg>ثبت پیگیری</button>
+      </div>
+      <div class="timeline" id="activityList"></div>
+      <div class="empty empty--small" id="activityEmpty" hidden>
+        <div class="empty__art"><svg><use href="#i-sms"/></svg></div>
+        <p class="empty__title">هنوز پیگیری‌ای ثبت نشده</p>
+        <p class="empty__text">پیامک، تماس یا مراجعهٔ حضوری را همراه با بازخورد واحد اینجا ثبت کنید.</p>
+      </div>
+    </section>
+
     <!-- خروجی -->
     <section class="view" id="view-export" data-view="export" hidden>
       <div class="card summary">
@@ -193,6 +236,7 @@
         <div class="summary__legend">
           <span><i class="dot dot--retail"></i>خرده‌فروشی <b id="statRetail">۰</b></span>
           <span><i class="dot dot--wholesale"></i>عمده‌فروشی <b id="statWholesale">۰</b></span>
+          <span><i class="dot dot--follow"></i>پیگیری‌ها <b id="statFollow">۰</b></span>
         </div>
       </div>
 
@@ -283,6 +327,44 @@
     </div>
   </dialog>
 
+  <!-- ثبت پیگیری -->
+  <dialog class="sheet" id="activitySheet" aria-labelledby="actTitle">
+    <div class="sheet__panel sheet__panel--auto">
+      <div class="sheet__handle"></div>
+      <div class="sheet__head">
+        <div>
+          <h3 class="sheet__title" id="actTitle">ثبت پیگیری</h3>
+          <p class="sheet__sub" id="actSub"></p>
+        </div>
+        <button type="button" class="icon-btn" id="actCloseBtn" aria-label="بستن"><svg><use href="#i-x"/></svg></button>
+      </div>
+      <form id="activityForm" novalidate autocomplete="off">
+        <fieldset class="field">
+          <legend class="field__label">نوع پیگیری</legend>
+          <div class="kind-options">
+            <label class="kind-option kind-option--sms"><input type="radio" name="kind" value="sms"><span><svg><use href="#i-sms"/></svg>ارسال پیامک</span></label>
+            <label class="kind-option kind-option--call"><input type="radio" name="kind" value="call"><span><svg><use href="#i-call"/></svg>تماس تلفنی</span></label>
+            <label class="kind-option kind-option--visit"><input type="radio" name="kind" value="visit"><span><svg><use href="#i-visit"/></svg>مراجعهٔ حضوری</span></label>
+          </div>
+          <p class="field__error" data-error-for="kind"></p>
+        </fieldset>
+        <div class="field">
+          <label class="field__label" for="actFeedback">بازخورد / توضیحات</label>
+          <div class="input input--area">
+            <svg class="input__icon"><use href="#i-sms"/></svg>
+            <textarea id="actFeedback" name="feedback" rows="3" placeholder="مثلاً: تماس برقرار شد، قرار مراجعه برای هفتهٔ بعد گذاشته شد"></textarea>
+          </div>
+          <div class="suggest suggest--wrap" id="feedbackChips"></div>
+        </div>
+        <p class="act-time"><svg><use href="#i-clock"/></svg><span id="actTime"></span></p>
+        <div class="form-actions">
+          <button type="submit" class="btn btn--primary btn--block btn--lg"><svg><use href="#i-check"/></svg><span id="actSubmitLabel">ذخیرهٔ پیگیری</span></button>
+          <button type="button" class="btn btn--danger-soft btn--block" id="actDeleteBtn" hidden><svg><use href="#i-trash"/></svg>حذف این پیگیری</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
   <dialog class="dialog" id="confirmDialog">
     <form method="dialog">
       <span class="dialog__icon" id="confirmIcon"><svg><use href="#i-alert"/></svg></span>
@@ -310,10 +392,10 @@
     <div class="busy__box"><span class="spinner"></span><span id="busyText">در حال ساخت فایل…</span></div>
   </div>
 
-  <script src="cities.js?v=5" defer></script>
+  <script src="cities.js?v=6" defer></script>
   <script src="vendor/xlsx.full.min.js" defer></script>
   <script src="vendor/jspdf.umd.min.js" defer></script>
-  <script src="export.js?v=5" defer></script>
-  <script src="app.js?v=5" defer></script>
+  <script src="export.js?v=6" defer></script>
+  <script src="app.js?v=6" defer></script>
 </body>
 </html>

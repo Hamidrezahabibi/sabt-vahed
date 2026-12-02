@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '5'; // keep equal to VERSION in sw.js
+  const APP_VERSION = '6'; // keep equal to VERSION in sw.js
   const STORE_KEY = 'sabt-vahed:units:v1';
   const DEFAULT_CITY = { name: 'قم', province: 'قم' };
   const DEFAULT_CATEGORIES = [
@@ -13,6 +13,15 @@
     'رنگ‌فروشی', 'برق و روشنایی', 'لوازم یدکی خودرو', 'تعمیرگاه خودرو', 'لاستیک‌فروشی', 'کارواش',
     'مبلمان', 'فرش و موکت', 'پرده', 'ظروف و لوازم آشپزخانه', 'آرایشگاه', 'خیاطی', 'خشک‌شویی',
     'چاپ و تبلیغات', 'گل‌فروشی', 'بنکداری'
+  ];
+  const KINDS = {
+    sms: { label: 'ارسال پیامک', icon: 'sms' },
+    call: { label: 'تماس تلفنی', icon: 'call' },
+    visit: { label: 'مراجعهٔ حضوری', icon: 'visit' },
+  };
+  const QUICK_FEEDBACK = [
+    'پاسخ نداد', 'در دسترس نبود', 'استقبال کرد', 'نیاز به پیگیری مجدد',
+    'قرار مراجعه گذاشته شد', 'عدم تمایل', 'پیامک ارسال شد',
   ];
 
   // ---------- helpers ----------
@@ -49,6 +58,7 @@
   const fmtShort = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: '2-digit', day: '2-digit' });
   const fmtLong = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric', month: 'long', year: 'numeric' });
   const fmtToday = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const fmtTime = new Intl.DateTimeFormat('fa-IR', { hour: '2-digit', minute: '2-digit', hour12: false });
   const safeFmt = (f, iso) => { try { return f.format(new Date(iso)); } catch { return ''; } };
   function todayText() {
     try {
@@ -71,7 +81,7 @@
 
   // ---------- storage ----------
   const state = {
-    units: [], editingId: null, filter: 'all', query: '',
+    units: [], editingId: null, editFrom: null, viewingId: null, filter: 'all', query: '',
     formCity: { ...DEFAULT_CITY },
   };
 
@@ -136,7 +146,8 @@
   function showTab(name) {
     currentTab = name;
     $$('.view').forEach((v) => { v.hidden = v.dataset.view !== name; });
-    $$('.tab').forEach((t) => t.classList.toggle('is-active', t.dataset.tab === name));
+    const tabName = name === 'unit' ? 'list' : name; // unit details live under the list tab
+    $$('.tab').forEach((t) => t.classList.toggle('is-active', t.dataset.tab === tabName));
     if (name === 'list') renderList();
     if (name === 'export') renderStats();
     window.scrollTo({ top: 0 });
@@ -237,10 +248,11 @@
     $('#tabFormLabel').textContent = editing ? 'ویرایش' : 'ثبت واحد';
   }
 
-  function enterEdit(id) {
+  function enterEdit(id, from = null) {
     const u = state.units.find((x) => x.id === id);
     if (!u) return;
     state.editingId = id;
+    state.editFrom = from;
     fillForm(u);
     clearErrors();
     setEditUi(u);
@@ -249,6 +261,7 @@
 
   function exitEdit() {
     state.editingId = null;
+    state.editFrom = null;
     setEditUi(null);
     resetForm();
   }
@@ -276,9 +289,10 @@
       state.units[idx] = { ...prev, ...data, updatedAt: now };
       if (!saveUnits()) { state.units[idx] = prev; return; }
       toast('تغییرات ذخیره شد');
+      const back = state.editFrom === 'unit' ? state.editingId : null;
       exitEdit();
       refreshAll();
-      showTab('list');
+      if (back) showUnit(back); else showTab('list');
     } else {
       const unit = { id: newId(), ...data, createdAt: now, updatedAt: now };
       state.units.push(unit);
@@ -292,7 +306,11 @@
     }
   });
 
-  $('#cancelEditBtn').addEventListener('click', () => { exitEdit(); showTab('list'); });
+  $('#cancelEditBtn').addEventListener('click', () => {
+    const back = state.editFrom === 'unit' ? state.editingId : null;
+    exitEdit();
+    if (back) showUnit(back); else showTab('list');
+  });
 
   $('#deleteBtn').addEventListener('click', async () => {
     const u = state.units.find((x) => x.id === state.editingId);
@@ -308,6 +326,7 @@
     state.units = state.units.filter((x) => x.id !== u.id);
     if (!saveUnits()) { state.units = before; return; }
     toast('واحد حذف شد');
+    if (state.viewingId === u.id) state.viewingId = null;
     exitEdit();
     refreshAll();
     showTab('list');
@@ -438,7 +457,8 @@
     const q = searchKey(state.query);
     return state.units
       .filter((u) => state.filter === 'all' || u.type === state.filter)
-      .filter((u) => !q || [u.fullName, u.mobile, u.city, u.address, u.category, u.province].some((v) => v && searchKey(v).includes(q)))
+      .filter((u) => !q || [u.fullName, u.mobile, u.city, u.address, u.category, u.province,
+        ...(u.activities || []).map((a) => a.feedback)].some((v) => v && searchKey(v).includes(q)))
       .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
   }
 
@@ -451,6 +471,14 @@
     return safeFmt(fmtLong, iso);
   }
 
+  const sortedActs = (u) => (u.activities || []).slice().sort((a, b) => (a.at || '').localeCompare(b.at || ''));
+  function followChip(u) {
+    const acts = sortedActs(u);
+    if (!acts.length) return '';
+    const last = KINDS[acts[acts.length - 1].kind] || KINDS.call;
+    return `<span class="unit__follow">${icon(last.icon)}${toFaDigits(acts.length)} پیگیری</span>`;
+  }
+
   function unitHtml(u) {
     const wholesale = u.type === 'عمده';
     const letter = Array.from(u.fullName || '؟')[0];
@@ -461,7 +489,10 @@
           <span class="badge ${wholesale ? 'badge--wholesale' : 'badge--retail'}">${escapeHtml(u.type)}</span></span>
         <span class="unit__meta">${escapeHtml(u.category)} · ${escapeHtml(u.city)}</span>
         ${u.address ? `<span class="unit__addr">${escapeHtml(u.address)}</span>` : ''}
-        <span class="unit__phone">${toFaDigits(escapeHtml(u.mobile))}</span>
+        <span class="unit__foot">
+          <span class="unit__phone">${toFaDigits(escapeHtml(u.mobile))}</span>
+          ${followChip(u)}
+        </span>
       </span>
       ${icon('chevron-left', 'unit__go')}
     </button>`;
@@ -491,7 +522,7 @@
 
   $('#unitList').addEventListener('click', (e) => {
     const card = e.target.closest('.unit');
-    if (card) enterEdit(card.dataset.id);
+    if (card) openUnit(card.dataset.id);
   });
   $('#searchInput').addEventListener('input', (e) => { state.query = e.target.value; renderList(); });
   $('#filterChips').addEventListener('click', (e) => {
@@ -502,13 +533,157 @@
     renderList();
   });
 
+  // ---------- unit details & follow-ups ----------
+  const currentUnit = () => state.units.find((x) => x.id === state.viewingId);
+  const whenText = (iso) => `${dayLabel(iso)}، ساعت ${safeFmt(fmtTime, iso)}`;
+
+  function showUnit(id) {
+    state.viewingId = id;
+    if (!currentUnit()) { showTab('list'); return; }
+    renderUnitDetail();
+    showTab('unit');
+  }
+  function openUnit(id) {
+    showUnit(id);
+    try { history.pushState({ view: 'unit' }, ''); } catch { /* ignore */ }
+  }
+  window.addEventListener('popstate', () => { if (currentTab === 'unit') showTab('list'); });
+  $('#unitBackBtn').addEventListener('click', () => {
+    if (history.state && history.state.view === 'unit') history.back(); else showTab('list');
+  });
+
+  function actHtml(a) {
+    const k = KINDS[a.kind] || KINDS.call;
+    return `<button type="button" class="act act--${escapeHtml(a.kind)}" data-act="${escapeHtml(a.id)}">
+      <span class="act__icon">${icon(k.icon)}</span>
+      <span class="act__body">
+        <span class="act__top"><span class="act__kind">${k.label}</span><span class="act__time">${escapeHtml(whenText(a.at))}</span></span>
+        <span class="act__text${a.feedback ? '' : ' act__text--empty'}">${a.feedback ? escapeHtml(a.feedback) : 'بدون توضیح'}</span>
+      </span>
+    </button>`;
+  }
+
+  function renderUnitDetail() {
+    const u = currentUnit();
+    if (!u) return;
+    const wholesale = u.type === 'عمده';
+    $('#view-unit .ud').className = `card ud ${wholesale ? 'ud--wholesale' : 'ud--retail'}`;
+    $('#udAvatar').textContent = Array.from(u.fullName || '؟')[0];
+    $('#udName').textContent = u.fullName;
+    const badge = $('#udType');
+    badge.textContent = u.type;
+    badge.className = `badge ${wholesale ? 'badge--wholesale' : 'badge--retail'}`;
+    $('#udMobile').textContent = toFaDigits(u.mobile);
+    $('#udCity').textContent = u.province && u.province !== u.city ? `${u.city} (استان ${u.province})` : u.city;
+    $('#udAddress').textContent = u.address || '—';
+    $('#udCategory').textContent = u.category;
+    $('#udDate').textContent = safeFmt(fmtLong, u.createdAt);
+    $('#udCall').href = `tel:${u.mobile}`;
+    $('#udSms').href = `sms:${u.mobile}`;
+    const acts = sortedActs(u).reverse(); // newest first
+    $('#udActCount').textContent = acts.length ? `(${toFaDigits(acts.length)})` : '';
+    $('#activityList').innerHTML = acts.map(actHtml).join('');
+    $('#activityEmpty').hidden = acts.length > 0;
+  }
+
+  $('#udEdit').addEventListener('click', () => { if (state.viewingId) enterEdit(state.viewingId, 'unit'); });
+  // After opening the dialer / SMS app, have the follow-up form ready for when the user comes back.
+  $('#udCall').addEventListener('click', () => setTimeout(() => openActivitySheet({ kind: 'call' }), 700));
+  $('#udSms').addEventListener('click', () => setTimeout(() => openActivitySheet({ kind: 'sms' }), 700));
+  $('#addActivityBtn').addEventListener('click', () => openActivitySheet());
+  $('#activityList').addEventListener('click', (e) => {
+    const b = e.target.closest('.act');
+    if (b) openActivitySheet({ actId: b.dataset.act });
+  });
+
+  const actSheet = $('#activitySheet');
+  const actForm = $('#activityForm');
+  const actFeedback = $('#actFeedback');
+  let actEditing = null;
+
+  const growFeedback = () => {
+    actFeedback.style.height = 'auto';
+    const h = actFeedback.scrollHeight;
+    actFeedback.style.height = h ? `${Math.min(h, 200)}px` : '';
+  };
+  actFeedback.addEventListener('input', growFeedback);
+
+  $('#feedbackChips').innerHTML = QUICK_FEEDBACK
+    .map((t) => `<button type="button" class="suggest__chip" data-value="${escapeHtml(t)}">${escapeHtml(t)}</button>`).join('');
+  $('#feedbackChips').addEventListener('click', (e) => {
+    const chip = e.target.closest('.suggest__chip');
+    if (!chip) return;
+    const cur = actFeedback.value.trim();
+    if (!cur.includes(chip.dataset.value)) actFeedback.value = cur ? `${cur}، ${chip.dataset.value}` : chip.dataset.value;
+    growFeedback();
+  });
+
+  function openActivitySheet({ kind = null, actId = null } = {}) {
+    const u = currentUnit();
+    if (!u || actSheet.open) return;
+    const a = actId ? (u.activities || []).find((x) => x.id === actId) : null;
+    actEditing = a ? a.id : null;
+    actForm.reset();
+    setError('kind', '');
+    const chosen = a ? a.kind : kind;
+    actForm.querySelectorAll('input[name="kind"]').forEach((r) => { r.checked = r.value === chosen; });
+    actFeedback.value = a ? (a.feedback || '') : '';
+    $('#actTitle').textContent = a ? 'ویرایش پیگیری' : 'ثبت پیگیری';
+    $('#actSub').textContent = `${u.fullName} · ${toFaDigits(u.mobile)}`;
+    $('#actSubmitLabel').textContent = a ? 'ذخیرهٔ تغییرات' : 'ذخیرهٔ پیگیری';
+    $('#actDeleteBtn').hidden = !a;
+    $('#actTime').textContent = a ? `ثبت‌شده: ${whenText(a.at)}` : 'زمان ثبت: همین الان (خودکار)';
+    actSheet.showModal();
+    growFeedback();
+  }
+
+  $('#actCloseBtn').addEventListener('click', () => actSheet.close());
+  actSheet.addEventListener('click', (e) => { if (e.target === actSheet) actSheet.close(); });
+  actForm.querySelectorAll('input[name="kind"]').forEach((r) => r.addEventListener('change', () => setError('kind', '')));
+
+  actForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const u = currentUnit();
+    if (!u) return;
+    const kindInput = actForm.querySelector('input[name="kind"]:checked');
+    if (!kindInput) { setError('kind', 'نوع پیگیری را انتخاب کنید.'); return; }
+    const feedback = cleanText(actFeedback.value);
+    const now = new Date().toISOString();
+    const prevActs = u.activities || [];
+    const prevUpdated = u.updatedAt;
+    u.activities = actEditing
+      ? prevActs.map((a) => (a.id === actEditing ? { ...a, kind: kindInput.value, feedback, updatedAt: now } : a))
+      : [...prevActs, { id: newId(), kind: kindInput.value, at: now, feedback, createdAt: now, updatedAt: now }];
+    u.updatedAt = now;
+    if (!saveUnits()) { u.activities = prevActs; u.updatedAt = prevUpdated; return; }
+    const wasEdit = !!actEditing;
+    actSheet.close();
+    if (navigator.vibrate) navigator.vibrate(15);
+    toast(wasEdit ? 'پیگیری ویرایش شد' : 'پیگیری ثبت شد');
+    refreshAll();
+  });
+
+  $('#actDeleteBtn').addEventListener('click', async () => {
+    const u = currentUnit();
+    if (!u || !actEditing) return;
+    const ok = await confirmBox({ title: 'حذف پیگیری', text: 'این پیگیری برای همیشه حذف شود؟', okText: 'حذف', danger: true });
+    if (!ok) return;
+    const prev = u.activities || [];
+    u.activities = prev.filter((a) => a.id !== actEditing);
+    if (!saveUnits()) { u.activities = prev; return; }
+    actSheet.close();
+    toast('پیگیری حذف شد');
+    refreshAll();
+  });
+
   // ---------- header / stats ----------
   function counts() {
     const total = state.units.length;
     const wholesale = state.units.filter((u) => u.type === 'عمده').length;
     const todayK = dayKey(new Date());
     const today = state.units.filter((u) => dayKey(u.createdAt) === todayK).length;
-    return { total, wholesale, retail: total - wholesale, today };
+    const follow = state.units.reduce((n, u) => n + (u.activities || []).length, 0);
+    return { total, wholesale, retail: total - wholesale, today, follow };
   }
 
   function renderHeader() {
@@ -526,6 +701,7 @@
     $('#statTotal').textContent = toFaDigits(c.total);
     $('#statRetail').textContent = toFaDigits(c.retail);
     $('#statWholesale').textContent = toFaDigits(c.wholesale);
+    $('#statFollow').textContent = toFaDigits(c.follow);
     const r = c.total ? (c.retail / c.total) * 100 : 0;
     const w = c.total ? 100 - r : 0;
     $('#splitRetail').style.width = `${r}%`;
@@ -539,6 +715,7 @@
     renderStats();
     renderCategorySuggest();
     if (currentTab === 'list') renderList();
+    if (currentTab === 'unit') renderUnitDetail();
   }
 
   // ---------- export ----------
@@ -646,6 +823,12 @@
           address: cleanText(u.address),
           category: cleanText(u.category),
           type: u.type === 'عمده' ? 'عمده' : 'خرده',
+          activities: (Array.isArray(u.activities) ? u.activities : [])
+            .filter((a) => a && KINDS[a.kind])
+            .map((a) => {
+              const at = a.at || a.createdAt || new Date().toISOString();
+              return { id: String(a.id || newId()), kind: a.kind, at, feedback: cleanText(a.feedback), createdAt: a.createdAt || at, updatedAt: a.updatedAt || at };
+            }),
           createdAt: u.createdAt || new Date().toISOString(),
           updatedAt: u.updatedAt || u.createdAt || new Date().toISOString(),
         };
@@ -695,7 +878,8 @@
   // a half-filled form should not be wiped by an automatic reload
   const formIsBlank = () => !state.editingId
     && !fields.fullName.value.trim() && !fields.mobile.value.trim()
-    && !fields.address.value.trim() && !fields.category.value.trim();
+    && !fields.address.value.trim() && !fields.category.value.trim()
+    && !($('#activitySheet').open && $('#actFeedback').value.trim());
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     const hadController = !!navigator.serviceWorker.controller;
